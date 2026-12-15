@@ -4,11 +4,11 @@ use egui::{Color32, Frame, Margin, Rounding, Stroke, Visuals};
 pub struct ThemeTokens;
 
 impl ThemeTokens {
-    pub const SURFACE_DOCK: Color32 = Color32::from_rgba_unmultiplied(20, 25, 35, 242);
-    pub const SURFACE_PRIMARY: Color32 = Color32::from_rgba_unmultiplied(20, 25, 35, 248);
+    pub const SURFACE_DOCK: Color32 = Color32::from_rgba_premultiplied(19, 24, 33, 242);
+    pub const SURFACE_PRIMARY: Color32 = Color32::from_rgba_premultiplied(19, 24, 34, 248);
     pub const SURFACE_ELEVATED: Color32 = Color32::from_rgb(30, 36, 48);
     pub const SURFACE_HOVER: Color32 = Color32::from_rgb(40, 48, 62);
-    pub const BORDER_HAIRLINE: Color32 = Color32::from_rgba_unmultiplied(255, 255, 255, 28);
+    pub const BORDER_HAIRLINE: Color32 = Color32::from_rgba_premultiplied(28, 28, 28, 28);
 
     pub const TEXT_PRIMARY: Color32 = Color32::from_rgb(241, 245, 249);
     pub const TEXT_SECONDARY: Color32 = Color32::from_rgb(148, 163, 184);
@@ -34,23 +34,23 @@ impl ThemeTokens {
         let mut visuals = Visuals::dark();
         visuals.panel_fill = Color32::TRANSPARENT;
         visuals.window_fill = Self::SURFACE_PRIMARY;
-        visuals.window_stroke = Stroke::new(1.0, Self::BORDER_HAIRLINE);
+        visuals.window_stroke = Stroke::new(1.0_f32, Self::BORDER_HAIRLINE);
         visuals.window_rounding = Rounding::same(Self::RADIUS_DOCK);
 
         visuals.widgets.noninteractive.bg_fill = Self::SURFACE_PRIMARY;
-        visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, Self::TEXT_SECONDARY);
+        visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, Self::TEXT_SECONDARY);
         visuals.widgets.noninteractive.rounding = Rounding::same(Self::RADIUS_BUTTON);
 
         visuals.widgets.inactive.bg_fill = Self::SURFACE_ELEVATED;
-        visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, Self::TEXT_PRIMARY);
+        visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, Self::TEXT_PRIMARY);
         visuals.widgets.inactive.rounding = Rounding::same(Self::RADIUS_BUTTON);
 
         visuals.widgets.hovered.bg_fill = Self::SURFACE_HOVER;
-        visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, Self::TEXT_PRIMARY);
+        visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, Self::TEXT_PRIMARY);
         visuals.widgets.hovered.rounding = Rounding::same(Self::RADIUS_BUTTON);
 
         visuals.widgets.active.bg_fill = Self::ACCENT_COBALT;
-        visuals.widgets.active.fg_stroke = Stroke::new(1.0, Color32::WHITE);
+        visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, Color32::WHITE);
         visuals.widgets.active.rounding = Rounding::same(Self::RADIUS_BUTTON);
 
         let mut style = (*ctx.style()).clone();
@@ -63,7 +63,7 @@ impl ThemeTokens {
     pub fn dock_frame() -> Frame {
         Frame::none()
             .fill(Self::SURFACE_DOCK)
-            .stroke(Stroke::new(1.0, Self::BORDER_HAIRLINE))
+            .stroke(Stroke::new(1.0_f32, Self::BORDER_HAIRLINE))
             .rounding(Rounding::same(Self::RADIUS_DOCK))
             .inner_margin(Margin::symmetric(12.0, 8.0))
     }
@@ -71,7 +71,7 @@ impl ThemeTokens {
     pub fn explorer_frame() -> Frame {
         Frame::none()
             .fill(Self::SURFACE_PRIMARY)
-            .stroke(Stroke::new(1.0, Self::BORDER_HAIRLINE))
+            .stroke(Stroke::new(1.0_f32, Self::BORDER_HAIRLINE))
             .rounding(Rounding::same(Self::RADIUS_DOCK))
             .inner_margin(Margin::same(12.0))
     }

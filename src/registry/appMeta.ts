@@ -1,6 +1,6 @@
 export const APP_META = {
   name: 'FolderDock',
-  version: '0.1.5',
+  version: '0.1.6',
   stage: 'Alpha',
   versionScheme: 'major-update.new-feature.fix-bug',
   rustCratePath: 'folderdock/',
@@ -18,7 +18,7 @@ export const RUST_MODULE_REGISTRY: RustModuleSpec[] = [
   {
     path: 'folderdock/Cargo.toml',
     role: 'Manifest & Version',
-    description: 'Defines v0.1.5 and 100% free open-source crates (eframe, egui, rfd, serde, dirs, open).',
+    description: 'Defines v0.1.6 and 100% free open-source crates (eframe, egui, rfd, serde, dirs, open).',
   },
   {
     path: 'folderdock/src/main.rs',
@@ -76,7 +76,7 @@ export const ALPHA_PHASES: AlphaPhaseItem[] = [
   {
     id: 'phase-4',
     title: '04. Automated GitHub Release Pipeline',
-    summary: `Windows-only single-job Rust release build (Portable EXE, Portable ZIP, Setup EXE) auto-published to GitHub Releases as v${'0.1.5'}.`,
+    summary: `Windows-only single-job Rust release build (Portable EXE, Portable ZIP, Setup EXE) auto-published to GitHub Releases as v${'0.1.6'}.`,
     completed: true,
   },
 ];

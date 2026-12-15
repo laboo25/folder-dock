@@ -1,4 +1,4 @@
-# FolderDock (`v0.1.5` — Alpha)
+# FolderDock (`v0.1.6` — Alpha)
 
 FolderDock is a lightweight, 100% free and open-source Rust desktop productivity bar built with `eframe`/`egui`. Pin your working project folders onto a persistent dock bar and click any folder to open a relative popup file explorer right beside it.
 
