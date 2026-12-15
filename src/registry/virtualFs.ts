@@ -421,11 +421,15 @@ export function sortAndFilterChildren(
   children: VirtualFsNode[],
   query: string,
   sortField: SortField,
+  showHidden = false,
 ): VirtualFsNode[] {
   const needle = query.trim().toLowerCase();
+  const visible = showHidden
+    ? children
+    : children.filter((item) => !item.name.startsWith('.'));
   const filtered = needle
-    ? children.filter((item) => item.name.toLowerCase().includes(needle))
-    : [...children];
+    ? visible.filter((item) => item.name.toLowerCase().includes(needle))
+    : [...visible];
 
   return filtered.sort((a, b) => {
     if (a.type !== b.type) {

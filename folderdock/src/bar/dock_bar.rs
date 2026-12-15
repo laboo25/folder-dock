@@ -144,6 +144,20 @@ impl DockBar {
                                         .size(11.0),
                                 );
                                 ui.separator();
+                                if ui.button("Open in OS Explorer").clicked() {
+                                    let _ = open::that(&folder.path);
+                                    ui.close_menu();
+                                }
+                                if ui.button("Open Terminal Here").clicked() {
+                                    crate::explorer::fs_scanner::open_terminal_at(&folder.path);
+                                    ui.close_menu();
+                                }
+                                if ui.button("Copy Path").clicked() {
+                                    let p = folder.path.to_string_lossy().to_string();
+                                    ctx.output_mut(|o| o.copied_text = p);
+                                    ui.close_menu();
+                                }
+                                ui.separator();
                                 if ui.button("Move Left").clicked() {
                                     registry.move_folder(&folder.id, -1);
                                     ui.close_menu();
@@ -247,6 +261,20 @@ impl DockBar {
                         }
 
                         resp.context_menu(|ui| {
+                            if ui.button("Open in OS Explorer").clicked() {
+                                let _ = open::that(&folder.path);
+                                ui.close_menu();
+                            }
+                            if ui.button("Open Terminal Here").clicked() {
+                                crate::explorer::fs_scanner::open_terminal_at(&folder.path);
+                                ui.close_menu();
+                            }
+                            if ui.button("Copy Path").clicked() {
+                                let p = folder.path.to_string_lossy().to_string();
+                                ctx.output_mut(|o| o.copied_text = p);
+                                ui.close_menu();
+                            }
+                            ui.separator();
                             if ui.button("Move Up").clicked() {
                                 registry.move_folder(&folder.id, -1);
                                 ui.close_menu();

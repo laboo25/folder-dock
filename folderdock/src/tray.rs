@@ -1,16 +1,21 @@
 use crate::version;
+use std::cell::RefCell;
 use std::sync::mpsc::{self, Receiver};
 use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
+thread_local! {
+    static TRAY_ICON_SLOT: RefCell<Option<TrayIcon>> = RefCell::new(None);
+}
+
 pub enum TrayAction {
     ToggleVisibility,
     AddFolder,
+    CycleEdge,
     Quit,
 }
 
 pub struct TrayController {
-    _tray_icon: Option<TrayIcon>,
     rx: Receiver<TrayAction>,
 }
 
@@ -20,16 +25,19 @@ impl TrayController {
 
         let toggle_item = MenuItem::new("Show / Hide Dock", true, None);
         let add_item = MenuItem::new("Add Working Folder...", true, None);
+        let edge_item = MenuItem::new("Switch Dock Edge (Top / Bottom / Left)", true, None);
         let quit_item = MenuItem::new("Quit FolderDock", true, None);
 
         let toggle_id: MenuId = toggle_item.id().clone();
         let add_id: MenuId = add_item.id().clone();
+        let edge_id: MenuId = edge_item.id().clone();
         let quit_id: MenuId = quit_item.id().clone();
 
         let menu = Menu::new();
         let _ = menu.append_items(&[
             &toggle_item,
             &add_item,
+            &edge_item,
             &PredefinedMenuItem::separator(),
             &quit_item,
         ]);
@@ -44,6 +52,10 @@ impl TrayController {
                 .ok()
         });
 
+        let _ = TRAY_ICON_SLOT.try_with(|slot| {
+            *slot.borrow_mut() = tray_icon;
+        });
+
         let tx_menu = tx.clone();
         let ctx_menu = ctx.clone();
         MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
@@ -53,9 +65,20 @@ impl TrayController {
             } else if event.id == add_id {
                 let _ = tx_menu.send(TrayAction::AddFolder);
                 ctx_menu.request_repaint();
-            } else if event.id == quit_id {
-                let _ = tx_menu.send(TrayAction::Quit);
+            } else if event.id == edge_id {
+                let _ = tx_menu.send(TrayAction::CycleEdge);
                 ctx_menu.request_repaint();
+            } else if event.id == quit_id {
+                // Immediately remove tray icon on the main Win32 thread so no ghost icon lingers
+                Self::clear_tray();
+                let _ = tx_menu.send(TrayAction::Quit);
+                ctx_menu.send_viewport_cmd(egui::ViewportCommand::Close);
+                ctx_menu.request_repaint();
+                // Guaranteed exit fallback in case the window is hidden or an OS hook stalls shutdown
+                std::thread::spawn(|| {
+                    std::thread::sleep(std::time::Duration::from_millis(120));
+                    std::process::exit(0);
+                });
             }
         }));
 
@@ -73,10 +96,13 @@ impl TrayController {
             }
         }));
 
-        Self {
-            _tray_icon: tray_icon,
-            rx,
-        }
+        Self { rx }
+    }
+
+    pub fn clear_tray() {
+        let _ = TRAY_ICON_SLOT.try_with(|slot| {
+            *slot.borrow_mut() = None;
+        });
     }
 
     pub fn poll_actions(&self) -> Vec<TrayAction> {

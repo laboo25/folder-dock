@@ -1,10 +1,15 @@
-use crate::components::{action_button, explorer_row, search_input, symbol_button, SymbolIcon};
-use crate::explorer::fs_scanner::{format_bytes, scan_directory, FsEntry, SortField};
-use crate::registry::{BarEdge, WorkingFolder};
+use crate::components::{
+    action_button, explorer_row, search_input, symbol_button, toggle_symbol_button, SymbolIcon,
+};
+use crate::explorer::fs_scanner::{
+    format_bytes, open_terminal_at, scan_directory, FsEntry, SortField,
+};
+use crate::registry::{BarEdge, FolderRegistry, WorkingFolder};
 use crate::theme::ThemeTokens;
 use egui::{Color32, RichText, ScrollArea};
 use std::fs;
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 pub struct RelativeExplorer {
     pub active_folder_id: Option<String>,
@@ -13,12 +18,14 @@ pub struct RelativeExplorer {
     history_forward: Vec<PathBuf>,
     search_query: String,
     sort_field: SortField,
+    show_hidden: bool,
     entries: Vec<FsEntry>,
     error_message: Option<String>,
     selected_entry: Option<PathBuf>,
     preview_text: Option<String>,
     new_folder_name: String,
     creating_folder: bool,
+    status_flash: Option<(String, Instant)>,
 }
 
 impl Default for RelativeExplorer {
@@ -30,12 +37,14 @@ impl Default for RelativeExplorer {
             history_forward: Vec::new(),
             search_query: String::new(),
             sort_field: SortField::Name,
+            show_hidden: false,
             entries: Vec::new(),
             error_message: None,
             selected_entry: None,
             preview_text: None,
             new_folder_name: String::new(),
             creating_folder: false,
+            status_flash: None,
         }
     }
 }
@@ -57,6 +66,7 @@ impl RelativeExplorer {
         self.selected_entry = None;
         self.preview_text = None;
         self.creating_folder = false;
+        self.status_flash = None;
         self.navigate_to(folder.path.clone(), false);
     }
 
@@ -65,6 +75,11 @@ impl RelativeExplorer {
         self.current_path = None;
         self.selected_entry = None;
         self.preview_text = None;
+        self.status_flash = None;
+    }
+
+    fn set_flash(&mut self, msg: &str) {
+        self.status_flash = Some((msg.to_string(), Instant::now()));
     }
 
     pub fn navigate_to(&mut self, path: PathBuf, record_history: bool) {
@@ -82,7 +97,7 @@ impl RelativeExplorer {
 
     pub fn refresh(&mut self) {
         if let Some(path) = &self.current_path {
-            match scan_directory(path, &self.search_query, &self.sort_field) {
+            match scan_directory(path, &self.search_query, &self.sort_field, self.show_hidden) {
                 Ok(list) => {
                     self.entries = list;
                     self.error_message = None;
@@ -143,18 +158,18 @@ impl RelativeExplorer {
             .map(|c| c.as_os_str().to_string_lossy().to_string())
             .filter(|s| s != "\\" && s != "/")
             .map(|s| {
-                if s.chars().count() > 16 {
-                    let prefix: String = s.chars().take(15).collect();
+                if s.chars().count() > 14 {
+                    let prefix: String = s.chars().take(13).collect();
                     format!("{prefix}…")
                 } else {
                     s
                 }
             })
             .collect();
-        if parts.len() <= 3 {
+        if parts.len() <= 2 {
             parts.join("  /  ")
         } else {
-            let tail = &parts[parts.len() - 3..];
+            let tail = &parts[parts.len() - 2..];
             format!("…  /  {}", tail.join("  /  "))
         }
     }
@@ -163,6 +178,7 @@ impl RelativeExplorer {
         &mut self,
         ui: &mut egui::Ui,
         ctx: &egui::Context,
+        registry: &mut FolderRegistry,
         edge: &BarEdge,
         dock_width: f32,
     ) {
@@ -174,6 +190,21 @@ impl RelativeExplorer {
             self.close();
             return;
         }
+        if ctx.input(|i| i.key_pressed(egui::Key::F5)) {
+            self.refresh();
+            self.set_flash("Refreshed");
+        }
+
+        if let Some((_, at)) = &self.status_flash {
+            if at.elapsed() > Duration::from_secs(2) {
+                self.status_flash = None;
+            }
+        }
+
+        let already_pinned = registry
+            .folders()
+            .iter()
+            .any(|f| f.path == current_path);
 
         let (panel_w, panel_h) = match edge {
             BarEdge::Left => (ThemeTokens::EXPLORER_LEFT_WIDTH, ThemeTokens::DOCK_LEFT_HEIGHT),
@@ -187,7 +218,7 @@ impl RelativeExplorer {
                 ThemeTokens::explorer_frame().show(ui, |ui| {
                     ui.set_min_size(egui::vec2(panel_w - 28.0, panel_h - 28.0));
 
-                    // Professional vector-aligned header
+                    // Header row: navigation + breadcrumb + quick folder actions
                     ui.horizontal_centered(|ui| {
                         ui.set_height(32.0);
                         if symbol_button(ui, SymbolIcon::Back, !self.history_back.is_empty(), 30.0)
@@ -241,6 +272,33 @@ impl RelativeExplorer {
                             {
                                 let _ = open::that(&current_path);
                             }
+                            if symbol_button(ui, SymbolIcon::Terminal, true, 30.0)
+                                .on_hover_text("Open Terminal Here")
+                                .clicked()
+                            {
+                                open_terminal_at(&current_path);
+                                self.set_flash("Terminal opened");
+                            }
+                            if symbol_button(ui, SymbolIcon::Copy, true, 30.0)
+                                .on_hover_text("Copy current folder path")
+                                .clicked()
+                            {
+                                let p = current_path.to_string_lossy().to_string();
+                                ctx.output_mut(|o| o.copied_text = p);
+                                self.set_flash("Path copied");
+                            }
+                            if toggle_symbol_button(ui, SymbolIcon::Pin, already_pinned, 30.0)
+                                .on_hover_text(if already_pinned {
+                                    "Already pinned on dock"
+                                } else {
+                                    "Pin this folder to dock"
+                                })
+                                .clicked()
+                                && !already_pinned
+                            {
+                                registry.add_folder(current_path.clone(), None, "cobalt");
+                                self.set_flash("Pinned to dock");
+                            }
                             if symbol_button(ui, SymbolIcon::FolderPlus, true, 30.0)
                                 .on_hover_text("New folder")
                                 .clicked()
@@ -270,6 +328,7 @@ impl RelativeExplorer {
                                     self.new_folder_name.clear();
                                     self.creating_folder = false;
                                     self.refresh();
+                                    self.set_flash("Folder created");
                                 }
                             }
                             if action_button(ui, "Cancel", false).clicked() {
@@ -282,6 +341,7 @@ impl RelativeExplorer {
                         ui.add_space(4.0);
                     }
 
+                    // Filter & sort toolbar
                     ui.horizontal_centered(|ui| {
                         ui.set_height(30.0);
                         let prev_query = self.search_query.clone();
@@ -293,7 +353,7 @@ impl RelativeExplorer {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             let prev_sort = self.sort_field.clone();
                             egui::ComboBox::from_id_salt("sort_explorer")
-                                .width(88.0)
+                                .width(84.0)
                                 .selected_text(match self.sort_field {
                                     SortField::Name => "Name",
                                     SortField::Size => "Size",
@@ -312,11 +372,24 @@ impl RelativeExplorer {
                                 self.refresh();
                             }
 
-                            ui.label(
+                            if toggle_symbol_button(ui, SymbolIcon::Eye, self.show_hidden, 28.0)
+                                .on_hover_text("Toggle hidden dotfiles")
+                                .clicked()
+                            {
+                                self.show_hidden = !self.show_hidden;
+                                self.refresh();
+                            }
+
+                            let count_or_flash = if let Some((msg, _)) = &self.status_flash {
+                                RichText::new(msg)
+                                    .color(ThemeTokens::ACCENT_COBALT)
+                                    .size(11.5)
+                            } else {
                                 RichText::new(format!("{} items", self.entries.len()))
                                     .color(ThemeTokens::TEXT_MUTED)
-                                    .size(11.5),
-                            );
+                                    .size(11.5)
+                            };
+                            ui.label(count_or_flash);
                         });
                     });
 

@@ -38,6 +38,8 @@ export default function App() {
   const [activeFolder, setActiveFolder] = useState<PinnedWorkingFolder | null>(null);
   const [barBox, setBarBox] = useState<AnchorBox | null>(null);
   const [dockVisible, setDockVisible] = useState(true);
+  const [trayMenuOpen, setTrayMenuOpen] = useState(false);
+  const [appExited, setAppExited] = useState(false);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [drawerSection, setDrawerSection] = useState<DrawerSection>(null);
   const [wallpaperFailed, setWallpaperFailed] = useState(false);
@@ -185,6 +187,30 @@ export default function App() {
     setFsTree((prev) => deleteNodeByPath(prev, targetPath));
   };
 
+  const handlePinSubfolder = (folderPath: string, label: string) => {
+    if (barConfig.folders.some((f) => f.path === folderPath)) return;
+    updateBarConfig((prev) => ({
+      ...prev,
+      folders: [
+        ...prev.folders,
+        {
+          id: `fld-${Date.now()}`,
+          label,
+          path: folderPath,
+          accent: 'cobalt',
+          iconKey: 'folder',
+        },
+      ],
+    }));
+  };
+
+  const handleCycleEdgeFromTray = () => {
+    const order: BarEdge[] = ['top', 'bottom', 'left'];
+    const next = order[(order.indexOf(barConfig.edge) + 1) % order.length];
+    handleChangeEdge(next);
+    if (!dockVisible) setDockVisible(true);
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-[#0b0e14] text-[#f1f5f9]">
       {/* Top Bar Contract: exactly 3 zones separated by gap-8 */}
@@ -288,7 +314,7 @@ export default function App() {
             aria-hidden="true"
           />
 
-          {dockVisible && (
+          {dockVisible && !appExited && (
             <>
               <FolderBar
                 folders={barConfig.folders}
@@ -315,7 +341,9 @@ export default function App() {
                 barEdge={barConfig.edge}
                 stageSize={stageSize}
                 fsTree={fsTree}
+                pinnedPaths={barConfig.folders.map((f) => f.path)}
                 onClose={() => setActiveFolder(null)}
+                onPinFolder={handlePinSubfolder}
                 onCreateFolder={handleCreateFolder}
                 onCreateFile={handleCreateFile}
                 onRenameNode={handleRenameNode}
@@ -324,23 +352,116 @@ export default function App() {
             </>
           )}
 
-          {/* Simulated Windows System Tray control */}
-          <button
-            type="button"
-            onClick={() => setDockVisible((v) => !v)}
-            title={`${APP_META.name} v${APP_META.version} — Click tray icon to ${dockVisible ? 'hide' : 'show'} dock`}
-            aria-label="System tray toggle"
-            className={`absolute bottom-3 right-3 z-40 h-8 inline-flex items-center gap-2 px-3 rounded-lg bg-[#111620]/90 backdrop-blur-md border transition-colors cursor-pointer ${
-              dockVisible
-                ? 'border-white/15 text-[#cbd5e1]'
-                : 'border-[#3b82f6]/60 text-[#f1f5f9]'
-            } hover:bg-[#1d2430]`}
-          >
-            <AppIcon size={16} />
-            <span className="text-xs font-medium leading-none whitespace-nowrap">
-              {dockVisible ? 'Tray' : 'Show Dock'}
-            </span>
-          </button>
+          {/* Interactive Simulated Windows System Tray & Menu */}
+          <div className="absolute bottom-3 right-3 z-40 flex flex-col items-end gap-2">
+            {trayMenuOpen && !appExited && (
+              <div
+                className="w-56 explorer-surface rounded-xl p-1.5 text-xs text-[#e2e8f0]"
+                role="menu"
+                aria-label="FolderDock tray menu"
+              >
+                <div className="px-2.5 py-1.5 text-[11px] text-[#64748b] border-b border-white/[0.07] mb-1">
+                  {APP_META.name} · v{APP_META.version}
+                </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setDockVisible((v) => !v);
+                    setActiveFolder(null);
+                    setTrayMenuOpen(false);
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white/[0.07] cursor-pointer"
+                >
+                  {dockVisible ? 'Hide Dock to Tray' : 'Show Dock'}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setTrayMenuOpen(false);
+                    setDockVisible(true);
+                    setAddModalOpen(true);
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white/[0.07] cursor-pointer"
+                >
+                  Add Working Folder...
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    handleCycleEdgeFromTray();
+                    setTrayMenuOpen(false);
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white/[0.07] cursor-pointer"
+                >
+                  Switch Dock Edge ({barConfig.edge})
+                </button>
+                <div className="my-1 border-t border-white/[0.07]" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setTrayMenuOpen(false);
+                    setActiveFolder(null);
+                    setDockVisible(false);
+                    setAppExited(true);
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 rounded-lg text-[#fca5a5] hover:bg-[#dc2626]/15 cursor-pointer"
+                >
+                  Quit FolderDock
+                </button>
+              </div>
+            )}
+
+            {appExited ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setAppExited(false);
+                  setDockVisible(true);
+                }}
+                className="h-8 inline-flex items-center gap-2 px-3 rounded-lg bg-[#111620]/90 backdrop-blur-md border border-[#3b82f6]/50 text-[#f8fafc] hover:bg-[#1d2430] cursor-pointer"
+              >
+                <AppIcon size={16} />
+                <span className="text-xs font-medium leading-none whitespace-nowrap">
+                  Relaunch FolderDock
+                </span>
+              </button>
+            ) : (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDockVisible((v) => !v);
+                    setActiveFolder(null);
+                  }}
+                  title={`${APP_META.name} v${APP_META.version} — Click tray icon to ${dockVisible ? 'hide' : 'show'} dock`}
+                  aria-label="System tray toggle"
+                  className={`h-8 inline-flex items-center gap-2 px-3 rounded-lg bg-[#111620]/90 backdrop-blur-md border transition-colors cursor-pointer ${
+                    dockVisible
+                      ? 'border-white/15 text-[#cbd5e1]'
+                      : 'border-[#3b82f6]/60 text-[#f1f5f9]'
+                  } hover:bg-[#1d2430]`}
+                >
+                  <AppIcon size={16} />
+                  <span className="text-xs font-medium leading-none whitespace-nowrap">
+                    {dockVisible ? 'Tray' : 'Show Dock'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTrayMenuOpen((o) => !o)}
+                  title="Open Tray Menu (Quit / Edge / Add)"
+                  aria-label="Open tray menu"
+                  className="h-8 px-2.5 rounded-lg bg-[#111620]/90 backdrop-blur-md border border-white/15 text-xs text-[#cbd5e1] hover:text-[#f8fafc] hover:bg-[#1d2430] cursor-pointer"
+                >
+                  Menu
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </main>
 

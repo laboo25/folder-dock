@@ -4,6 +4,8 @@ import {
   ArrowUp,
   Check,
   Copy,
+  Eye,
+  EyeOff,
   FileCode2,
   FilePlus2,
   FileText,
@@ -12,10 +14,12 @@ import {
   LayoutGrid,
   List,
   Pencil,
+  Pin,
+  Terminal,
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AnchorBox } from '@/src/components/dock/FolderBar';
 import { ActionButton } from '@/src/components/ui/ActionButton';
 import { SearchField } from '@/src/components/ui/SearchField';
@@ -38,7 +42,9 @@ interface RelativeExplorerPopupProps {
   barEdge: BarEdge;
   stageSize: { width: number; height: number };
   fsTree: VirtualFsNode[];
+  pinnedPaths: string[];
   onClose: () => void;
+  onPinFolder: (folderPath: string, label: string) => void;
   onCreateFolder: (parentPath: string, name: string) => void;
   onCreateFile: (parentPath: string, name: string) => void;
   onRenameNode: (targetPath: string, nextName: string) => void;
@@ -51,7 +57,9 @@ export function RelativeExplorerPopup({
   barEdge,
   stageSize,
   fsTree,
+  pinnedPaths,
   onClose,
+  onPinFolder,
   onCreateFolder,
   onCreateFile,
   onRenameNode,
@@ -62,9 +70,12 @@ export function RelativeExplorerPopup({
   const [historyForward, setHistoryForward] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [sortField, setSortField] = useState<SortField>('name');
+  const [showHidden, setShowHidden] = useState(false);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [selectedFile, setSelectedFile] = useState<VirtualFsNode | null>(null);
   const [copiedPath, setCopiedPath] = useState(false);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const [creatingMode, setCreatingMode] = useState<'folder' | 'file' | null>(null);
   const [newName, setNewName] = useState('');
@@ -86,6 +97,11 @@ export function RelativeExplorerPopup({
   useEffect(() => {
     if (!folder) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        return;
+      }
       if (e.key === 'Escape') {
         if (creatingMode) {
           setCreatingMode(null);
@@ -107,8 +123,8 @@ export function RelativeExplorerPopup({
 
   const visibleEntries = useMemo(() => {
     const children = currentNode?.children ?? [];
-    return sortAndFilterChildren(children, query, sortField);
-  }, [currentNode, query, sortField]);
+    return sortAndFilterChildren(children, query, sortField, showHidden);
+  }, [currentNode, query, sortField, showHidden]);
 
   if (!folder || !barBox) return null;
 
@@ -190,6 +206,11 @@ export function RelativeExplorerPopup({
     })),
   ];
 
+  const showTempNotice = (msg: string) => {
+    setStatusNotice(msg);
+    setTimeout(() => setStatusNotice((curr) => (curr === msg ? null : curr)), 1800);
+  };
+
   const handleCopyPath = async () => {
     try {
       await navigator.clipboard.writeText(currentPath);
@@ -197,7 +218,26 @@ export function RelativeExplorerPopup({
       // Ignore clipboard failures in restricted frames
     }
     setCopiedPath(true);
+    showTempNotice('Path copied');
     setTimeout(() => setCopiedPath(false), 1400);
+  };
+
+  const handleOpenTerminal = async () => {
+    const cmd = `cd "${currentPath}"`;
+    try {
+      await navigator.clipboard.writeText(cmd);
+    } catch {
+      // Ignore clipboard failures
+    }
+    showTempNotice('Terminal command ready');
+  };
+
+  const isCurrentPinned = pinnedPaths.includes(currentPath);
+  const handlePinCurrent = () => {
+    if (isCurrentPinned) return;
+    const seg = currentPath.split('/').filter(Boolean).pop() || folder.label;
+    onPinFolder(currentPath, seg);
+    showTempNotice('Pinned to dock');
   };
 
   const submitCreate = () => {
@@ -334,6 +374,31 @@ export function RelativeExplorerPopup({
 
           <button
             type="button"
+            onClick={handlePinCurrent}
+            disabled={isCurrentPinned}
+            title={isCurrentPinned ? 'Already pinned to dock' : 'Pin this folder to dock'}
+            aria-label="Pin current folder to dock"
+            className={`h-7 w-7 inline-flex items-center justify-center rounded-md cursor-pointer ${
+              isCurrentPinned
+                ? 'text-[#3b82f6] bg-white/[0.06] cursor-default'
+                : 'text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07]'
+            }`}
+          >
+            <Pin className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenTerminal}
+            title="Open terminal here"
+            aria-label="Open terminal here"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07] cursor-pointer"
+          >
+            <Terminal className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
             onClick={handleCopyPath}
             title="Copy path"
             aria-label="Copy path"
@@ -358,19 +423,40 @@ export function RelativeExplorerPopup({
         </div>
       </div>
 
-      {/* Row 2: Filter search, count, sort, and view mode */}
+      {/* Row 2: Filter search, hidden toggle, count/notice, sort, and view mode */}
       <div className="h-10 flex items-center justify-between gap-2 px-3 bg-white/[0.02] border-b border-white/[0.06] shrink-0">
         <SearchField
+          inputRef={searchInputRef}
           value={query}
           onChange={setQuery}
-          placeholder="Filter current folder..."
+          placeholder="Filter current folder... (Ctrl+F)"
           className="flex-1 max-w-xs h-7"
         />
 
         <div className="flex items-center gap-2 shrink-0">
-          <span className="font-mono-tabular text-[11px] text-[#64748b] whitespace-nowrap hidden sm:inline">
-            {visibleEntries.length} {visibleEntries.length === 1 ? 'item' : 'items'}
-          </span>
+          {statusNotice ? (
+            <span className="text-[11px] font-medium text-[#60a5fa] whitespace-nowrap">
+              {statusNotice}
+            </span>
+          ) : (
+            <span className="font-mono-tabular text-[11px] text-[#64748b] whitespace-nowrap hidden sm:inline">
+              {visibleEntries.length} {visibleEntries.length === 1 ? 'item' : 'items'}
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowHidden((v) => !v)}
+            title={showHidden ? 'Hide dotfiles' : 'Show hidden dotfiles'}
+            aria-label="Toggle hidden files"
+            className={`h-7 w-7 inline-flex items-center justify-center rounded-md border cursor-pointer transition-colors ${
+              showHidden
+                ? 'bg-[#252e3d] border-[#3b82f6]/50 text-[#f8fafc]'
+                : 'bg-[#0f141d] border-white/10 text-[#64748b] hover:text-[#cbd5e1]'
+            }`}
+          >
+            {showHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+          </button>
 
           <select
             aria-label="Sort"

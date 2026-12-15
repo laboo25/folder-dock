@@ -1,10 +1,12 @@
 import { Search, X } from 'lucide-react';
+import type { RefObject } from 'react';
 
 interface SearchFieldProps {
   value: string;
   onChange: (next: string) => void;
   placeholder?: string;
   className?: string;
+  inputRef?: RefObject<HTMLInputElement | null>;
 }
 
 export function SearchField({
@@ -12,6 +14,7 @@ export function SearchField({
   onChange,
   placeholder = 'Filter files and folders...',
   className = '',
+  inputRef,
 }: SearchFieldProps) {
   const hasCustomHeight = /\bh-\d/.test(className);
   return (
@@ -20,6 +23,7 @@ export function SearchField({
     >
       <Search className="w-3.5 h-3.5 text-[#64748b] ml-2.5 shrink-0" aria-hidden="true" />
       <input
+        ref={inputRef}
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}

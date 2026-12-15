@@ -125,27 +125,60 @@ impl FolderDockApp {
         }
     }
 
+    fn hide_dock(&mut self, ctx: &egui::Context) {
+        self.dock_visible = false;
+        self.explorer.close();
+        // Park tiny 1x1 transparent window offscreen instead of SW_HIDE so Win32 repaint/tray events never freeze
+        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(1.0, 1.0)));
+        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(
+            -32000.0, -32000.0,
+        )));
+    }
+
+    fn show_dock(&mut self, ctx: &egui::Context) {
+        self.dock_visible = true;
+        self.positioned_once = false;
+        let edge = self.registry.edge().clone();
+        let target_size =
+            Self::compute_window_size(&edge, self.registry.folders(), self.explorer.is_open());
+        self.sync_viewport_geometry(ctx, target_size);
+        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+    }
+
     fn handle_tray_events(&mut self, ctx: &egui::Context) {
         for action in self.tray.poll_actions() {
             match action {
                 TrayAction::ToggleVisibility => {
-                    self.dock_visible = !self.dock_visible;
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(self.dock_visible));
                     if self.dock_visible {
-                        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                        self.hide_dock(ctx);
+                    } else {
+                        self.show_dock(ctx);
                     }
                 }
                 TrayAction::AddFolder => {
                     if !self.dock_visible {
-                        self.dock_visible = true;
-                        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                        self.show_dock(ctx);
                     }
                     if let Some(picked) = rfd::FileDialog::new().pick_folder() {
                         let added = self.registry.add_folder(picked, None, "cobalt");
                         self.explorer.toggle_for_folder(&added);
                     }
                 }
+                TrayAction::CycleEdge => {
+                    let next = match self.registry.edge() {
+                        BarEdge::Top => BarEdge::Bottom,
+                        BarEdge::Bottom => BarEdge::Left,
+                        BarEdge::Left => BarEdge::Top,
+                    };
+                    self.registry.set_edge(next);
+                    if !self.dock_visible {
+                        self.show_dock(ctx);
+                    }
+                }
                 TrayAction::Quit => {
+                    let _ = self.registry.save();
+                    TrayController::clear_tray();
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             }
@@ -158,6 +191,11 @@ impl eframe::App for FolderDockApp {
         [0.0, 0.0, 0.0, 0.0]
     }
 
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        let _ = self.registry.save();
+        TrayController::clear_tray();
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         if !self.style_initialized {
             ThemeTokens::apply_global_style(ctx);
@@ -165,6 +203,14 @@ impl eframe::App for FolderDockApp {
         }
 
         self.handle_tray_events(ctx);
+
+        if !self.dock_visible {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::none().fill(egui::Color32::TRANSPARENT))
+                .show(ctx, |_| {});
+            ctx.request_repaint_after(std::time::Duration::from_millis(250));
+            return;
+        }
 
         let edge = self.registry.edge().clone();
         let explorer_open = self.explorer.is_open();
@@ -190,12 +236,12 @@ impl eframe::App for FolderDockApp {
                         );
                         if explorer_open {
                             ui.add_space(ThemeTokens::DOCK_GAP);
-                            self.explorer.render(ui, ctx, &edge, dock_width);
+                            self.explorer.render(ui, ctx, &mut self.registry, &edge, dock_width);
                         }
                     }
                     BarEdge::Bottom => {
                         if explorer_open {
-                            self.explorer.render(ui, ctx, &edge, dock_width);
+                            self.explorer.render(ui, ctx, &mut self.registry, &edge, dock_width);
                             ui.add_space(ThemeTokens::DOCK_GAP);
                         }
                         self.dock_bar.render(
@@ -219,7 +265,7 @@ impl eframe::App for FolderDockApp {
                             );
                             if explorer_open {
                                 ui.add_space(ThemeTokens::DOCK_GAP);
-                                self.explorer.render(ui, ctx, &edge, dock_width);
+                                self.explorer.render(ui, ctx, &mut self.registry, &edge, dock_width);
                             }
                         });
                     }
@@ -227,9 +273,7 @@ impl eframe::App for FolderDockApp {
             });
 
         if hide_requested {
-            self.dock_visible = false;
-            self.explorer.close();
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            self.hide_dock(ctx);
         }
     }
 }

@@ -10,6 +10,10 @@ pub enum SymbolIcon {
     Minus,
     FolderPlus,
     External,
+    Copy,
+    Terminal,
+    Pin,
+    Eye,
 }
 
 /// Uniform height (34px) pill-free primary/secondary action button with exact vertical centering.
@@ -74,18 +78,42 @@ pub fn symbol_button(
     enabled: bool,
     size_px: f32,
 ) -> egui::Response {
+    symbol_button_inner(ui, icon, enabled, false, size_px)
+}
+
+/// Toggleable vector icon button showing active highlight state.
+pub fn toggle_symbol_button(
+    ui: &mut Ui,
+    icon: SymbolIcon,
+    active: bool,
+    size_px: f32,
+) -> egui::Response {
+    symbol_button_inner(ui, icon, true, active, size_px)
+}
+
+fn symbol_button_inner(
+    ui: &mut Ui,
+    icon: SymbolIcon,
+    enabled: bool,
+    active: bool,
+    size_px: f32,
+) -> egui::Response {
     let sense = if enabled { Sense::click() } else { Sense::hover() };
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(size_px, size_px), sense);
 
     if ui.is_rect_visible(rect) {
         let hovered = enabled && resp.hovered();
-        let fill = if hovered {
+        let fill = if active {
+            ThemeTokens::SURFACE_HOVER
+        } else if hovered {
             ThemeTokens::SURFACE_HOVER
         } else {
             Color32::TRANSPARENT
         };
         let stroke_color = if !enabled {
             Color32::from_rgb(65, 75, 92)
+        } else if active {
+            ThemeTokens::ACCENT_COBALT
         } else if hovered {
             ThemeTokens::TEXT_PRIMARY
         } else {
@@ -93,12 +121,17 @@ pub fn symbol_button(
         };
 
         let p = ui.painter();
-        if hovered {
+        if active || hovered {
+            let border = if active {
+                ThemeTokens::ACCENT_COBALT
+            } else {
+                ThemeTokens::BORDER_SUBTLE
+            };
             p.rect(
                 rect,
                 Rounding::same(8.0),
                 fill,
-                Stroke::new(1.0_f32, ThemeTokens::BORDER_SUBTLE),
+                Stroke::new(1.0_f32, border),
             );
         }
 
@@ -140,6 +173,31 @@ pub fn symbol_button(
                 p.line_segment([Pos2::new(c.x, c.y), Pos2::new(c.x + 5.0, c.y - 5.0)], st);
                 p.line_segment([Pos2::new(c.x + 1.5, c.y - 5.0), Pos2::new(c.x + 5.0, c.y - 5.0)], st);
                 p.line_segment([Pos2::new(c.x + 5.0, c.y - 1.5), Pos2::new(c.x + 5.0, c.y - 5.0)], st);
+            }
+            SymbolIcon::Copy => {
+                let front = Rect::from_center_size(Pos2::new(c.x + 1.5, c.y + 1.5), egui::vec2(7.5, 8.5));
+                p.rect_stroke(front, Rounding::same(1.5), st);
+                p.line_segment([Pos2::new(c.x - 4.5, c.y + 2.0), Pos2::new(c.x - 4.5, c.y - 5.0)], st);
+                p.line_segment([Pos2::new(c.x - 4.5, c.y - 5.0), Pos2::new(c.x + 2.0, c.y - 5.0)], st);
+            }
+            SymbolIcon::Terminal => {
+                let frame = Rect::from_center_size(c, egui::vec2(12.5, 10.0));
+                p.rect_stroke(frame, Rounding::same(2.0), st);
+                p.line_segment([Pos2::new(c.x - 3.5, c.y - 2.0), Pos2::new(c.x - 1.2, c.y)], st);
+                p.line_segment([Pos2::new(c.x - 3.5, c.y + 2.0), Pos2::new(c.x - 1.2, c.y)], st);
+                p.line_segment([Pos2::new(c.x + 0.5, c.y + 2.0), Pos2::new(c.x + 3.5, c.y + 2.0)], st);
+            }
+            SymbolIcon::Pin => {
+                p.line_segment([Pos2::new(c.x - 3.0, c.y - 4.5), Pos2::new(c.x + 3.0, c.y - 4.5)], st);
+                p.line_segment([Pos2::new(c.x - 2.2, c.y - 4.5), Pos2::new(c.x - 3.5, c.y + 0.5)], st);
+                p.line_segment([Pos2::new(c.x + 2.2, c.y - 4.5), Pos2::new(c.x + 3.5, c.y + 0.5)], st);
+                p.line_segment([Pos2::new(c.x - 4.2, c.y + 0.5), Pos2::new(c.x + 4.2, c.y + 0.5)], st);
+                p.line_segment([Pos2::new(c.x, c.y + 0.5), Pos2::new(c.x, c.y + 5.5)], st);
+            }
+            SymbolIcon::Eye => {
+                let outer = Rect::from_center_size(c, egui::vec2(12.0, 7.0));
+                p.rect_stroke(outer, Rounding::same(3.5), st);
+                p.circle_filled(c, 1.8_f32, stroke_color);
             }
         }
     }
@@ -369,7 +427,7 @@ pub fn drag_grip_handle(ui: &mut Ui) -> egui::Response {
 
 /// Reusable single-line search input with centered alignment and safe width reservation.
 pub fn search_input(ui: &mut Ui, query: &mut String, hint: &str) {
-    let target_w = (ui.available_width() - 184.0).clamp(140.0, 260.0);
+    let target_w = (ui.available_width() - 204.0).clamp(130.0, 240.0);
     ui.allocate_ui_with_layout(
         egui::vec2(target_w + 30.0, 30.0),
         egui::Layout::left_to_right(egui::Align::Center),

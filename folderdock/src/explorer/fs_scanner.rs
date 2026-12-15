@@ -20,7 +20,12 @@ pub struct FsEntry {
     pub extension: String,
 }
 
-pub fn scan_directory(dir: &Path, query: &str, sort: &SortField) -> Result<Vec<FsEntry>, String> {
+pub fn scan_directory(
+    dir: &Path,
+    query: &str,
+    sort: &SortField,
+    show_hidden: bool,
+) -> Result<Vec<FsEntry>, String> {
     let read_dir = fs::read_dir(dir).map_err(|e| format!("Unable to open folder: {}", e))?;
     let needle = query.trim().to_lowercase();
     let mut entries = Vec::new();
@@ -28,6 +33,10 @@ pub fn scan_directory(dir: &Path, query: &str, sort: &SortField) -> Result<Vec<F
     for entry in read_dir.flatten() {
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().to_string();
+
+        if !show_hidden && name.starts_with('.') {
+            continue;
+        }
 
         if !needle.is_empty() && !name.to_lowercase().contains(&needle) {
             continue;
@@ -94,5 +103,19 @@ pub fn format_bytes(bytes: u64) -> String {
         format!("{:.1} KB", bytes as f64 / KB as f64)
     } else {
         format!("{} B", bytes)
+    }
+}
+
+pub fn open_terminal_at(path: &Path) {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "cmd", "/K"])
+            .current_dir(path)
+            .spawn();
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = open::that(path);
     }
 }
