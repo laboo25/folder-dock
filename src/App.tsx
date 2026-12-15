@@ -1,0 +1,332 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { FolderBar, type AnchorBox } from '@/src/components/dock/FolderBar';
+import { RelativeExplorerPopup } from '@/src/components/explorer/RelativeExplorerPopup';
+import { ActionButton } from '@/src/components/ui/ActionButton';
+import { AppIcon } from '@/src/components/ui/AppIcon';
+import { AddFolderModal } from '@/src/components/workspace/AddFolderModal';
+import {
+  ProjectDrawer,
+  type DrawerSection,
+} from '@/src/components/workspace/ProjectDrawer';
+import { APP_META } from '@/src/registry/appMeta';
+import {
+  loadDockBarConfig,
+  saveDockBarConfig,
+  type BarEdge,
+  type DockBarConfig,
+  type PinnedWorkingFolder,
+} from '@/src/registry/barRegistry';
+import {
+  deleteNodeByPath,
+  ensureRootFolder,
+  insertChildNode,
+  loadVirtualFs,
+  renameNodeByPath,
+  saveVirtualFs,
+  type VirtualFsNode,
+} from '@/src/registry/virtualFs';
+
+export default function App() {
+  const [barConfig, setBarConfig] = useState<DockBarConfig>(() => loadDockBarConfig());
+  const [fsTree, setFsTree] = useState<VirtualFsNode[]>(() => loadVirtualFs());
+
+  const [activeFolder, setActiveFolder] = useState<PinnedWorkingFolder | null>(null);
+  const [barBox, setBarBox] = useState<AnchorBox | null>(null);
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [drawerSection, setDrawerSection] = useState<DrawerSection>(null);
+  const [wallpaperFailed, setWallpaperFailed] = useState(false);
+
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [stageSize, setStageSize] = useState({ width: 1200, height: 640 });
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const updateSize = () => {
+      setStageSize({
+        width: el.clientWidth,
+        height: el.clientHeight,
+      });
+    };
+    updateSize();
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const handleBarBoxChange = useCallback((box: AnchorBox) => {
+    setBarBox((prev) => {
+      if (
+        prev &&
+        Math.abs(prev.left - box.left) < 0.5 &&
+        Math.abs(prev.top - box.top) < 0.5 &&
+        Math.abs(prev.width - box.width) < 0.5 &&
+        Math.abs(prev.height - box.height) < 0.5
+      ) {
+        return prev;
+      }
+      return box;
+    });
+  }, []);
+
+  const updateBarConfig = (updater: (prev: DockBarConfig) => DockBarConfig) => {
+    setBarConfig((prev) => {
+      const next = updater(prev);
+      saveDockBarConfig(next);
+      return next;
+    });
+  };
+
+  const handleSelectFolder = (folder: PinnedWorkingFolder) => {
+    setActiveFolder((prev) => (prev?.id === folder.id ? null : folder));
+  };
+
+  const handleAddFolder = (
+    draft: Omit<PinnedWorkingFolder, 'id'>,
+    seededChildren?: VirtualFsNode[],
+  ) => {
+    const newFolder: PinnedWorkingFolder = {
+      ...draft,
+      id: `fld-${Date.now()}`,
+    };
+
+    setFsTree((prevTree) => {
+      if (seededChildren) {
+        const withoutDup = prevTree.filter((n) => n.path !== newFolder.path);
+        const nextTree: VirtualFsNode[] = [
+          ...withoutDup,
+          {
+            id: `root-${Date.now()}`,
+            name: newFolder.label,
+            path: newFolder.path,
+            type: 'folder',
+            sizeBytes: 0,
+            modifiedAt: 'Local',
+            children: seededChildren,
+          },
+        ];
+        saveVirtualFs(nextTree);
+        return nextTree;
+      }
+      return ensureRootFolder(prevTree, newFolder.path, newFolder.label);
+    });
+
+    updateBarConfig((prev) => ({
+      ...prev,
+      folders: [...prev.folders, newFolder],
+    }));
+  };
+
+  const handleRemoveFolder = (id: string) => {
+    if (activeFolder?.id === id) {
+      setActiveFolder(null);
+    }
+    updateBarConfig((prev) => ({
+      ...prev,
+      folders: prev.folders.filter((f) => f.id !== id),
+    }));
+  };
+
+  const handleMoveFolder = (id: string, delta: number) => {
+    updateBarConfig((prev) => {
+      const idx = prev.folders.findIndex((f) => f.id === id);
+      if (idx === -1) return prev;
+      const target = Math.max(0, Math.min(prev.folders.length - 1, idx + delta));
+      if (target === idx) return prev;
+      const nextList = [...prev.folders];
+      const [item] = nextList.splice(idx, 1);
+      nextList.splice(target, 0, item);
+      return { ...prev, folders: nextList };
+    });
+  };
+
+  const handleChangeEdge = (edge: BarEdge) => {
+    updateBarConfig((prev) => ({ ...prev, edge }));
+  };
+
+  const handleToggleCompact = () => {
+    updateBarConfig((prev) => ({ ...prev, compactLabels: !prev.compactLabels }));
+  };
+
+  const handleCreateFolder = (parentPath: string, name: string) => {
+    setFsTree((prev) =>
+      insertChildNode(prev, parentPath, {
+        name,
+        type: 'folder',
+        sizeBytes: 0,
+      }),
+    );
+  };
+
+  const handleCreateFile = (parentPath: string, name: string) => {
+    const ext = name.includes('.') ? name.split('.').pop()?.toLowerCase() : 'txt';
+    setFsTree((prev) =>
+      insertChildNode(prev, parentPath, {
+        name,
+        type: 'file',
+        sizeBytes: 120,
+        extension: ext,
+        content: `// ${name}\nCreated inside FolderDock built-in explorer.`,
+      }),
+    );
+  };
+
+  const handleRenameNode = (targetPath: string, nextName: string) => {
+    setFsTree((prev) => renameNodeByPath(prev, targetPath, nextName));
+  };
+
+  const handleDeleteNode = (targetPath: string) => {
+    setFsTree((prev) => deleteNodeByPath(prev, targetPath));
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#0b0e14] text-[#f1f5f9]">
+      {/* Top Bar Contract: exactly 3 zones separated by gap-8 */}
+      <header className="flex items-center justify-between gap-8 px-6 py-3 border-b border-white/[0.08] bg-[#0e121a]">
+        <a
+          href="#desktop-sim"
+          onClick={(e) => {
+            e.preventDefault();
+            setDrawerSection(null);
+          }}
+          className="inline-flex items-center gap-2 font-display text-base font-bold tracking-tight text-[#f1f5f9] whitespace-nowrap shrink-0"
+        >
+          <AppIcon size={20} />
+          <span>{APP_META.name}</span>
+        </a>
+
+        <nav
+          aria-label="Primary navigation"
+          className="hidden md:flex items-center gap-6 text-xs font-medium text-[#94a3b8]"
+        >
+          <button
+            type="button"
+            onClick={() => setDrawerSection(null)}
+            className={`cursor-pointer whitespace-nowrap shrink-0 transition-colors pb-0.5 ${
+              drawerSection === null
+                ? 'text-[#f1f5f9] border-b border-[#3b82f6]'
+                : 'hover:text-[#f1f5f9]'
+            }`}
+          >
+            Desktop Sim
+          </button>
+          <button
+            type="button"
+            onClick={() => setDrawerSection('rust-source')}
+            className={`cursor-pointer whitespace-nowrap shrink-0 transition-colors pb-0.5 ${
+              drawerSection === 'rust-source'
+                ? 'text-[#f1f5f9] border-b border-[#3b82f6]'
+                : 'hover:text-[#f1f5f9]'
+            }`}
+          >
+            Rust Source
+          </button>
+          <button
+            type="button"
+            onClick={() => setDrawerSection('alpha-roadmap')}
+            className={`cursor-pointer whitespace-nowrap shrink-0 transition-colors pb-0.5 ${
+              drawerSection === 'alpha-roadmap'
+                ? 'text-[#f1f5f9] border-b border-[#3b82f6]'
+                : 'hover:text-[#f1f5f9]'
+            }`}
+          >
+            Alpha Roadmap
+          </button>
+          <button
+            type="button"
+            onClick={() => setDrawerSection('release-pipeline')}
+            className={`cursor-pointer whitespace-nowrap shrink-0 transition-colors pb-0.5 ${
+              drawerSection === 'release-pipeline'
+                ? 'text-[#f1f5f9] border-b border-[#3b82f6]'
+                : 'hover:text-[#f1f5f9]'
+            }`}
+          >
+            Release Pipeline
+          </button>
+        </nav>
+
+        <div className="flex items-center shrink-0">
+          <ActionButton variant="primary" onClick={() => setAddModalOpen(true)}>
+            Add Working Folder
+          </ActionButton>
+        </div>
+      </header>
+
+      {/* Main Minimal Desktop Simulation Workspace */}
+      <main className="flex-1 flex flex-col px-6 py-4 max-w-[1440px] w-full mx-auto">
+        <div
+          ref={stageRef}
+          className="relative flex-1 min-h-[620px] rounded-2xl border border-white/10 overflow-hidden bg-gradient-to-br from-[#0e131b] via-[#131924] to-[#0b0e14] shadow-2xl"
+        >
+          {!wallpaperFailed && (
+            <img
+              src={APP_META.wallpaperPath}
+              alt="Minimalist desktop surface backdrop"
+              referrerPolicy="no-referrer"
+              onError={() => setWallpaperFailed(true)}
+              className="absolute inset-0 w-full h-full object-cover opacity-80 pointer-events-none select-none"
+            />
+          )}
+          <div
+            className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/25 pointer-events-none"
+            aria-hidden="true"
+          />
+
+          <div
+            className="absolute inset-0 z-10"
+            onClick={() => {
+              if (activeFolder) {
+                setActiveFolder(null);
+              }
+            }}
+            aria-hidden="true"
+          />
+
+          <FolderBar
+            folders={barConfig.folders}
+            activeFolderId={activeFolder?.id ?? null}
+            edge={barConfig.edge}
+            compactLabels={barConfig.compactLabels}
+            stageRef={stageRef}
+            onBarBoxChange={handleBarBoxChange}
+            onSelectFolder={handleSelectFolder}
+            onAddFolderClick={() => setAddModalOpen(true)}
+            onRemoveFolder={handleRemoveFolder}
+            onMoveFolder={handleMoveFolder}
+            onChangeEdge={handleChangeEdge}
+            onToggleCompact={handleToggleCompact}
+          />
+
+          <RelativeExplorerPopup
+            folder={activeFolder}
+            barBox={barBox}
+            barEdge={barConfig.edge}
+            stageSize={stageSize}
+            fsTree={fsTree}
+            onClose={() => setActiveFolder(null)}
+            onCreateFolder={handleCreateFolder}
+            onCreateFile={handleCreateFile}
+            onRenameNode={handleRenameNode}
+            onDeleteNode={handleDeleteNode}
+          />
+        </div>
+      </main>
+
+      <AddFolderModal
+        open={addModalOpen}
+        onClose={() => setAddModalOpen(false)}
+        onAddFolder={handleAddFolder}
+      />
+
+      <ProjectDrawer
+        section={drawerSection}
+        onClose={() => setDrawerSection(null)}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,6 @@
+{
+  "name": "FolderDock",
+  "description": "Rust desktop productivity bar for pinning working folders with a built-in relative popup file explorer and interactive React simulation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

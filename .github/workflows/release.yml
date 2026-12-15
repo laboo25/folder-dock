@@ -1,0 +1,170 @@
+name: Build & Auto-Publish FolderDock Release
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'folderdock/**'
+      - '.github/workflows/release.yml'
+      - 'alpha-version.md'
+      - 'beta-version.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  read-version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.extract.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract version from folderdock/Cargo.toml
+        id: extract
+        run: |
+          VERSION=$(grep '^version =' folderdock/Cargo.toml | head -n1 | sed -E 's/version = "(.*)"/\1/')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: read-version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x86_64
+          - os: windows-latest
+            target: windows-x86_64
+          - os: macos-latest
+            target: macos-x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux system libraries for eframe/rfd
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev
+
+      - name: Install Inno Setup for Windows Setup EXE
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            folderdock/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('folderdock/Cargo.toml') }}
+
+      - name: Build FolderDock release binary
+        working-directory: folderdock
+        run: cargo build --release
+
+      - name: Package Unix release archive
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          VERSION="${{ needs.read-version.outputs.version }}"
+          ARCHIVE_NAME="FolderDock-v${VERSION}-${{ matrix.target }}.tar.gz"
+          mkdir -p dist_out dist_pkg
+          cp folderdock/target/release/folderdock dist_pkg/
+          cp folderdock/README.md dist_pkg/
+          cp folderdock/assets/icon.png dist_pkg/
+          tar -czf "dist_out/${ARCHIVE_NAME}" -C dist_pkg .
+
+      - name: Package Windows Portable EXE, Portable ZIP & Setup EXE
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = "${{ needs.read-version.outputs.version }}"
+          $root = "${{ github.workspace }}"
+          $exePath = Join-Path $root "folderdock\target\release\folderdock.exe"
+          $readmePath = Join-Path $root "folderdock\README.md"
+          $iconPath = Join-Path $root "folderdock\assets\icon.ico"
+          $issPath = Join-Path $root "folderdock\installer\folderdock.iss"
+          $outDir = Join-Path $root "dist_out"
+          $portableStage = Join-Path $root "dist_portable"
+
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          New-Item -ItemType Directory -Force -Path $portableStage | Out-Null
+
+          # 1. Standalone Portable EXE (filename includes 'portable' to trigger local data folder)
+          $portableExeName = "FolderDock-v$version-windows-x86_64-portable.exe"
+          $portableExeDest = Join-Path $outDir $portableExeName
+          Copy-Item -Path $exePath -Destination $portableExeDest -Force
+
+          # 2. Portable ZIP bundle (includes folderdock.portable marker + README)
+          Copy-Item -Path $exePath -Destination (Join-Path $portableStage $portableExeName) -Force
+          Copy-Item -Path $readmePath -Destination (Join-Path $portableStage "README.md") -Force
+          New-Item -ItemType File -Path (Join-Path $portableStage "folderdock.portable") -Force | Out-Null
+          $portableZip = Join-Path $outDir "FolderDock-v$version-windows-x86_64-portable.zip"
+          Compress-Archive -Path "$portableStage\*" -DestinationPath $portableZip -Force
+
+          # 3. Windows Setup EXE installer via Inno Setup
+          $isccCandidates = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+            "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+          )
+          $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+            if ($cmd) { $iscc = $cmd.Source }
+          }
+          if (-not $iscc) {
+            throw "ISCC.exe not found after Inno Setup installation."
+          }
+
+          $setupBase = "FolderDock-v$version-windows-x86_64-setup"
+          & $iscc `
+            "/DAppVersion=$version" `
+            "/DSourceExe=$exePath" `
+            "/DReadmeFile=$readmePath" `
+            "/DIconFile=$iconPath" `
+            "/DOutputDir=$outDir" `
+            "/DOutputBaseFilename=$setupBase" `
+            "$issPath"
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Inno Setup compilation failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: FolderDock-v${{ needs.read-version.outputs.version }}-${{ matrix.target }}
+          path: dist_out/*
+
+  publish-release:
+    needs: [read-version, build]
+    if: success()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Publish automatic GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.read-version.outputs.version }}
+          name: FolderDock v${{ needs.read-version.outputs.version }}
+          prerelease: true
+          generate_release_notes: true
+          files: artifacts/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
