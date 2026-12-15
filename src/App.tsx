@@ -37,6 +37,7 @@ export default function App() {
 
   const [activeFolder, setActiveFolder] = useState<PinnedWorkingFolder | null>(null);
   const [barBox, setBarBox] = useState<AnchorBox | null>(null);
+  const [dockVisible, setDockVisible] = useState(true);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [drawerSection, setDrawerSection] = useState<DrawerSection>(null);
   const [wallpaperFailed, setWallpaperFailed] = useState(false);
@@ -187,7 +188,7 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col bg-[#0b0e14] text-[#f1f5f9]">
       {/* Top Bar Contract: exactly 3 zones separated by gap-8 */}
-      <header className="flex items-center justify-between gap-8 px-6 py-3 border-b border-white/[0.08] bg-[#0e121a]">
+      <header className="h-14 flex items-center justify-between gap-8 px-6 border-b border-white/[0.08] bg-[#0e121a]">
         <a
           href="#desktop-sim"
           onClick={(e) => {
@@ -287,33 +288,59 @@ export default function App() {
             aria-hidden="true"
           />
 
-          <FolderBar
-            folders={barConfig.folders}
-            activeFolderId={activeFolder?.id ?? null}
-            edge={barConfig.edge}
-            compactLabels={barConfig.compactLabels}
-            stageRef={stageRef}
-            onBarBoxChange={handleBarBoxChange}
-            onSelectFolder={handleSelectFolder}
-            onAddFolderClick={() => setAddModalOpen(true)}
-            onRemoveFolder={handleRemoveFolder}
-            onMoveFolder={handleMoveFolder}
-            onChangeEdge={handleChangeEdge}
-            onToggleCompact={handleToggleCompact}
-          />
+          {dockVisible && (
+            <>
+              <FolderBar
+                folders={barConfig.folders}
+                activeFolderId={activeFolder?.id ?? null}
+                edge={barConfig.edge}
+                compactLabels={barConfig.compactLabels}
+                stageRef={stageRef}
+                onBarBoxChange={handleBarBoxChange}
+                onSelectFolder={handleSelectFolder}
+                onAddFolderClick={() => setAddModalOpen(true)}
+                onRemoveFolder={handleRemoveFolder}
+                onMoveFolder={handleMoveFolder}
+                onChangeEdge={handleChangeEdge}
+                onToggleCompact={handleToggleCompact}
+                onHideToTray={() => {
+                  setDockVisible(false);
+                  setActiveFolder(null);
+                }}
+              />
 
-          <RelativeExplorerPopup
-            folder={activeFolder}
-            barBox={barBox}
-            barEdge={barConfig.edge}
-            stageSize={stageSize}
-            fsTree={fsTree}
-            onClose={() => setActiveFolder(null)}
-            onCreateFolder={handleCreateFolder}
-            onCreateFile={handleCreateFile}
-            onRenameNode={handleRenameNode}
-            onDeleteNode={handleDeleteNode}
-          />
+              <RelativeExplorerPopup
+                folder={activeFolder}
+                barBox={barBox}
+                barEdge={barConfig.edge}
+                stageSize={stageSize}
+                fsTree={fsTree}
+                onClose={() => setActiveFolder(null)}
+                onCreateFolder={handleCreateFolder}
+                onCreateFile={handleCreateFile}
+                onRenameNode={handleRenameNode}
+                onDeleteNode={handleDeleteNode}
+              />
+            </>
+          )}
+
+          {/* Simulated Windows System Tray control */}
+          <button
+            type="button"
+            onClick={() => setDockVisible((v) => !v)}
+            title={`${APP_META.name} v${APP_META.version} — Click tray icon to ${dockVisible ? 'hide' : 'show'} dock`}
+            aria-label="System tray toggle"
+            className={`absolute bottom-3 right-3 z-40 h-8 inline-flex items-center gap-2 px-3 rounded-lg bg-[#111620]/90 backdrop-blur-md border transition-colors cursor-pointer ${
+              dockVisible
+                ? 'border-white/15 text-[#cbd5e1]'
+                : 'border-[#3b82f6]/60 text-[#f1f5f9]'
+            } hover:bg-[#1d2430]`}
+          >
+            <AppIcon size={16} />
+            <span className="text-xs font-medium leading-none whitespace-nowrap">
+              {dockVisible ? 'Tray' : 'Show Dock'}
+            </span>
+          </button>
         </div>
       </main>
 

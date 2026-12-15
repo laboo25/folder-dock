@@ -5,48 +5,62 @@ mod components;
 mod explorer;
 mod registry;
 mod theme;
+mod tray;
 mod version;
 
 use bar::DockBar;
 use eframe::egui;
 use explorer::RelativeExplorer;
-use registry::{BarEdge, FolderRegistry};
+use registry::{BarEdge, FolderRegistry, WorkingFolder};
 use theme::ThemeTokens;
+use tray::{TrayAction, TrayController};
 
 struct FolderDockApp {
     registry: FolderRegistry,
     dock_bar: DockBar,
     explorer: RelativeExplorer,
+    tray: TrayController,
     style_initialized: bool,
+    dock_visible: bool,
     last_edge: BarEdge,
-    last_explorer_open: bool,
+    last_size: egui::Vec2,
     positioned_once: bool,
 }
 
 impl FolderDockApp {
-    fn new(_cc: &eframe::CreationContext<'_>) -> Self {
+    fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let registry = FolderRegistry::load();
         let last_edge = registry.edge().clone();
+        let initial_size = Self::compute_window_size(&last_edge, registry.folders(), false);
+        let tray = TrayController::init(&cc.egui_ctx);
+
         Self {
             registry,
             dock_bar: DockBar::default(),
             explorer: RelativeExplorer::default(),
+            tray,
             style_initialized: false,
+            dock_visible: true,
             last_edge,
-            last_explorer_open: false,
+            last_size: initial_size,
             positioned_once: false,
         }
     }
 
-    fn compute_window_size(edge: &BarEdge, explorer_open: bool) -> egui::Vec2 {
+    fn compute_window_size(
+        edge: &BarEdge,
+        folders: &[WorkingFolder],
+        explorer_open: bool,
+    ) -> egui::Vec2 {
         match edge {
             BarEdge::Top | BarEdge::Bottom => {
+                let w = DockBar::compute_dock_width(folders, explorer_open);
                 let h = if explorer_open {
                     ThemeTokens::DOCK_HEIGHT + ThemeTokens::DOCK_GAP + ThemeTokens::EXPLORER_HEIGHT
                 } else {
                     ThemeTokens::DOCK_HEIGHT
                 };
-                egui::vec2(ThemeTokens::DOCK_WIDTH, h)
+                egui::vec2(w, h)
             }
             BarEdge::Left => {
                 let w = if explorer_open {
@@ -66,17 +80,14 @@ impl FolderDockApp {
             BarEdge::Top => egui::pos2(((monitor.x - size.x) * 0.5).max(12.0), 14.0),
             BarEdge::Bottom => egui::pos2(
                 ((monitor.x - size.x) * 0.5).max(12.0),
-                (monitor.y - size.y - 52.0).max(14.0),
+                (monitor.y - size.y - 54.0).max(14.0),
             ),
             BarEdge::Left => egui::pos2(14.0, ((monitor.y - size.y) * 0.5).max(14.0)),
         }
     }
 
-    fn sync_viewport_geometry(&mut self, ctx: &egui::Context) {
+    fn sync_viewport_geometry(&mut self, ctx: &egui::Context, target_size: egui::Vec2) {
         let edge = self.registry.edge().clone();
-        let explorer_open = self.explorer.is_open();
-        let target_size = Self::compute_window_size(&edge, explorer_open);
-
         let monitor = ctx
             .input(|i| i.viewport().monitor_size)
             .unwrap_or(egui::vec2(1366.0, 768.0));
@@ -87,28 +98,57 @@ impl FolderDockApp {
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(target_size));
             self.positioned_once = true;
             self.last_edge = edge;
-            self.last_explorer_open = explorer_open;
+            self.last_size = target_size;
             return;
         }
 
-        if explorer_open != self.last_explorer_open {
-            // Keep bottom dock pinned in place when expanding/collapsing upward
-            if edge == BarEdge::Bottom {
-                if let Some(outer) = ctx.input(|i| i.viewport().outer_rect) {
-                    let delta = ThemeTokens::EXPLORER_HEIGHT + ThemeTokens::DOCK_GAP;
-                    let next_y = if explorer_open {
-                        (outer.top() - delta).max(12.0)
-                    } else {
-                        outer.top() + delta
-                    };
-                    ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(
-                        outer.left(),
-                        next_y,
-                    )));
+        if (target_size.x - self.last_size.x).abs() > 0.5
+            || (target_size.y - self.last_size.y).abs() > 0.5
+        {
+            if let Some(outer) = ctx.input(|i| i.viewport().outer_rect) {
+                let mut next_x = outer.left();
+                let mut next_y = outer.top();
+
+                if edge == BarEdge::Top || edge == BarEdge::Bottom {
+                    next_x = (outer.left() - (target_size.x - self.last_size.x) * 0.5).max(12.0);
                 }
+                if edge == BarEdge::Bottom {
+                    next_y = (outer.top() - (target_size.y - self.last_size.y)).max(12.0);
+                }
+
+                ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(
+                    next_x, next_y,
+                )));
             }
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(target_size));
-            self.last_explorer_open = explorer_open;
+            self.last_size = target_size;
+        }
+    }
+
+    fn handle_tray_events(&mut self, ctx: &egui::Context) {
+        for action in self.tray.poll_actions() {
+            match action {
+                TrayAction::ToggleVisibility => {
+                    self.dock_visible = !self.dock_visible;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(self.dock_visible));
+                    if self.dock_visible {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                    }
+                }
+                TrayAction::AddFolder => {
+                    if !self.dock_visible {
+                        self.dock_visible = true;
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                    }
+                    if let Some(picked) = rfd::FileDialog::new().pick_folder() {
+                        let added = self.registry.add_folder(picked, None, "cobalt");
+                        self.explorer.toggle_for_folder(&added);
+                    }
+                }
+                TrayAction::Quit => {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            }
         }
     }
 }
@@ -124,10 +164,15 @@ impl eframe::App for FolderDockApp {
             self.style_initialized = true;
         }
 
-        self.sync_viewport_geometry(ctx);
+        self.handle_tray_events(ctx);
 
         let edge = self.registry.edge().clone();
         let explorer_open = self.explorer.is_open();
+        let dock_width = DockBar::compute_dock_width(self.registry.folders(), explorer_open);
+        let target_size = Self::compute_window_size(&edge, self.registry.folders(), explorer_open);
+        self.sync_viewport_geometry(ctx, target_size);
+
+        let mut hide_requested = false;
 
         egui::CentralPanel::default()
             .frame(egui::Frame::none().fill(egui::Color32::TRANSPARENT))
@@ -135,33 +180,57 @@ impl eframe::App for FolderDockApp {
                 ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
                 match edge {
                     BarEdge::Top => {
-                        self.dock_bar
-                            .render(ui, ctx, &mut self.registry, &mut self.explorer);
+                        self.dock_bar.render(
+                            ui,
+                            ctx,
+                            &mut self.registry,
+                            &mut self.explorer,
+                            dock_width,
+                            &mut hide_requested,
+                        );
                         if explorer_open {
                             ui.add_space(ThemeTokens::DOCK_GAP);
-                            self.explorer.render(ui, ctx, &edge);
+                            self.explorer.render(ui, ctx, &edge, dock_width);
                         }
                     }
                     BarEdge::Bottom => {
                         if explorer_open {
-                            self.explorer.render(ui, ctx, &edge);
+                            self.explorer.render(ui, ctx, &edge, dock_width);
                             ui.add_space(ThemeTokens::DOCK_GAP);
                         }
-                        self.dock_bar
-                            .render(ui, ctx, &mut self.registry, &mut self.explorer);
+                        self.dock_bar.render(
+                            ui,
+                            ctx,
+                            &mut self.registry,
+                            &mut self.explorer,
+                            dock_width,
+                            &mut hide_requested,
+                        );
                     }
                     BarEdge::Left => {
                         ui.horizontal_top(|ui| {
-                            self.dock_bar
-                                .render(ui, ctx, &mut self.registry, &mut self.explorer);
+                            self.dock_bar.render(
+                                ui,
+                                ctx,
+                                &mut self.registry,
+                                &mut self.explorer,
+                                dock_width,
+                                &mut hide_requested,
+                            );
                             if explorer_open {
                                 ui.add_space(ThemeTokens::DOCK_GAP);
-                                self.explorer.render(ui, ctx, &edge);
+                                self.explorer.render(ui, ctx, &edge, dock_width);
                             }
                         });
                     }
                 }
             });
+
+        if hide_requested {
+            self.dock_visible = false;
+            self.explorer.close();
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+        }
     }
 }
 
@@ -175,7 +244,11 @@ fn load_app_icon() -> egui::IconData {
 
 fn main() -> eframe::Result<()> {
     let initial_registry = FolderRegistry::load();
-    let initial_size = FolderDockApp::compute_window_size(initial_registry.edge(), false);
+    let initial_size = FolderDockApp::compute_window_size(
+        initial_registry.edge(),
+        initial_registry.folders(),
+        false,
+    );
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -183,6 +256,7 @@ fn main() -> eframe::Result<()> {
             .with_decorations(false)
             .with_transparent(true)
             .with_resizable(false)
+            .with_taskbar(false)
             .with_window_level(egui::WindowLevel::AlwaysOnTop)
             .with_inner_size([initial_size.x, initial_size.y])
             .with_position([260.0, 14.0])

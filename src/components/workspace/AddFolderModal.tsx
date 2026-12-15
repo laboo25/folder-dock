@@ -142,9 +142,9 @@ export function AddFolderModal({ open, onClose, onAddFolder }: AddFolderModalPro
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-[#111620] border border-white/10">
+        <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0e131b] border border-white/[0.08]">
           <div className="min-w-0">
-            <p className="text-xs font-medium text-[#f1f5f9]">Mount a real folder (Chromium)</p>
+            <p className="text-xs font-medium text-[#f8fafc]">Mount a real folder (Chromium)</p>
             <p className="text-[11px] text-[#64748b] mt-0.5">
               Reads local folder contents directly into the built-in explorer popup.
             </p>
@@ -161,7 +161,7 @@ export function AddFolderModal({ open, onClose, onAddFolder }: AddFolderModalPro
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-[#cbd5e1] mb-1">
+            <label className="block text-xs font-medium text-[#cbd5e1] mb-1.5">
               Folder Label
             </label>
             <input
@@ -169,11 +169,11 @@ export function AddFolderModal({ open, onClose, onAddFolder }: AddFolderModalPro
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               placeholder="e.g. mobile-app"
-              className="w-full bg-[#111620] border border-white/10 rounded-lg px-3 py-2 text-xs text-[#f1f5f9] placeholder:text-[#64748b] focus:outline-none focus:border-[#3b82f6]"
+              className="w-full h-9 bg-[#0e131b] border border-white/10 rounded-lg px-3 text-xs text-[#f8fafc] placeholder:text-[#64748b] focus:outline-none focus:border-[#3b82f6]"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#cbd5e1] mb-1">
+            <label className="block text-xs font-medium text-[#cbd5e1] mb-1.5">
               Folder Path
             </label>
             <input
@@ -182,7 +182,7 @@ export function AddFolderModal({ open, onClose, onAddFolder }: AddFolderModalPro
               value={path}
               onChange={(e) => setPath(e.target.value)}
               placeholder="~/Projects/mobile-app"
-              className="w-full font-mono-tabular bg-[#111620] border border-white/10 rounded-lg px-3 py-2 text-xs text-[#f1f5f9] placeholder:text-[#64748b] focus:outline-none focus:border-[#3b82f6]"
+              className="w-full h-9 font-mono-tabular bg-[#0e131b] border border-white/10 rounded-lg px-3 text-xs text-[#f8fafc] placeholder:text-[#64748b] focus:outline-none focus:border-[#3b82f6]"
             />
           </div>
         </div>
@@ -192,7 +192,7 @@ export function AddFolderModal({ open, onClose, onAddFolder }: AddFolderModalPro
             <span className="block text-xs font-medium text-[#cbd5e1] mb-1.5">
               Accent Color
             </span>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
               {ACCENTS.map((item) => {
                 const hex = getAccentHex(item.id);
                 const selected = accent === item.id;
@@ -201,16 +201,21 @@ export function AddFolderModal({ open, onClose, onAddFolder }: AddFolderModalPro
                     key={item.id}
                     type="button"
                     onClick={() => setAccent(item.id)}
-                    className={`px-2.5 py-1.5 rounded-md text-xs cursor-pointer transition-colors ${
+                    className={`h-8 px-2.5 rounded-lg text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                       selected
-                        ? 'bg-[#252e3d] text-[#f1f5f9]'
-                        : 'bg-[#111620] text-[#94a3b8] hover:text-[#f1f5f9]'
+                        ? 'bg-[#252e3d] text-[#f8fafc]'
+                        : 'bg-[#0e131b] text-[#94a3b8] hover:text-[#f8fafc]'
                     }`}
                     style={{
                       border: `1px solid ${selected ? hex : 'rgba(255,255,255,0.08)'}`,
                     }}
                   >
-                    {item.label}
+                    <span
+                      aria-hidden="true"
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: hex }}
+                    />
+                    <span>{item.label}</span>
                   </button>
                 );
               })}
@@ -227,10 +232,10 @@ export function AddFolderModal({ open, onClose, onAddFolder }: AddFolderModalPro
                   key={item.id}
                   type="button"
                   onClick={() => setIconKey(item.id)}
-                  className={`px-2.5 py-1.5 rounded-md text-xs cursor-pointer border transition-colors ${
+                  className={`h-8 px-2.5 rounded-lg text-xs cursor-pointer border transition-colors ${
                     iconKey === item.id
-                      ? 'bg-[#252e3d] text-[#f1f5f9] border-[#3b82f6]'
-                      : 'bg-[#111620] text-[#94a3b8] border-white/10 hover:text-[#f1f5f9]'
+                      ? 'bg-[#252e3d] text-[#f8fafc] border-[#3b82f6]'
+                      : 'bg-[#0e131b] text-[#94a3b8] border-white/[0.08] hover:text-[#f8fafc]'
                   }`}
                 >
                   {item.label}
@@ -244,7 +249,7 @@ export function AddFolderModal({ open, onClose, onAddFolder }: AddFolderModalPro
           <span className="block text-xs font-medium text-[#94a3b8] mb-1.5">
             Quick Workspace Presets
           </span>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {QUICK_PRESETS.map((preset) => (
               <button
                 key={preset.path}
@@ -255,7 +260,7 @@ export function AddFolderModal({ open, onClose, onAddFolder }: AddFolderModalPro
                   setAccent(preset.accent);
                   setIconKey(preset.iconKey);
                 }}
-                className="px-2.5 py-1 rounded-md bg-[#111620] border border-white/10 hover:border-white/25 text-xs text-[#cbd5e1] cursor-pointer"
+                className="h-7 px-2.5 rounded-md bg-[#0e131b] border border-white/[0.08] hover:border-white/20 text-xs text-[#cbd5e1] hover:text-[#f8fafc] cursor-pointer transition-colors"
               >
                 {preset.label}
               </button>
@@ -263,7 +268,7 @@ export function AddFolderModal({ open, onClose, onAddFolder }: AddFolderModalPro
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/[0.08]">
           <ActionButton variant="ghost" onClick={onClose}>
             Cancel
           </ActionButton>

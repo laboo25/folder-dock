@@ -42,22 +42,22 @@ export function ModalShell({
         aria-hidden="true"
       />
       <div
-        className={`relative z-10 w-full ${maxWidthClass} bg-[#161b24] border border-white/12 rounded-xl shadow-2xl overflow-hidden`}
+        className={`relative z-10 w-full ${maxWidthClass} explorer-surface rounded-2xl overflow-hidden`}
       >
-        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-white/10">
+        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-white/[0.08]">
           <div className="min-w-0">
-            <h2 className="font-display text-base font-semibold text-[#f1f5f9] truncate">
+            <h2 className="font-display text-base font-semibold text-[#f8fafc] truncate">
               {title}
             </h2>
             {subtitle && (
-              <p className="text-xs text-[#94a3b8] mt-0.5 truncate">{subtitle}</p>
+              <p className="text-xs text-[#94a3b8] mt-1 truncate">{subtitle}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 rounded-lg text-[#94a3b8] hover:text-[#f1f5f9] hover:bg-white/[0.06] cursor-pointer shrink-0"
+            className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07] cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>

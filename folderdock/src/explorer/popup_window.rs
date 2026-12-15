@@ -1,4 +1,4 @@
-use crate::components::{action_button, search_input};
+use crate::components::{action_button, explorer_row, search_input, symbol_button, SymbolIcon};
 use crate::explorer::fs_scanner::{format_bytes, scan_directory, FsEntry, SortField};
 use crate::registry::{BarEdge, WorkingFolder};
 use crate::theme::ThemeTokens;
@@ -137,7 +137,35 @@ impl RelativeExplorer {
         self.preview_text = None;
     }
 
-    pub fn render(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, edge: &BarEdge) {
+    fn format_breadcrumb(path: &std::path::Path) -> String {
+        let parts: Vec<String> = path
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().to_string())
+            .filter(|s| s != "\\" && s != "/")
+            .map(|s| {
+                if s.chars().count() > 16 {
+                    let prefix: String = s.chars().take(15).collect();
+                    format!("{prefix}…")
+                } else {
+                    s
+                }
+            })
+            .collect();
+        if parts.len() <= 3 {
+            parts.join("  /  ")
+        } else {
+            let tail = &parts[parts.len() - 3..];
+            format!("…  /  {}", tail.join("  /  "))
+        }
+    }
+
+    pub fn render(
+        &mut self,
+        ui: &mut egui::Ui,
+        ctx: &egui::Context,
+        edge: &BarEdge,
+        dock_width: f32,
+    ) {
         let Some(current_path) = self.current_path.clone() else {
             return;
         };
@@ -149,7 +177,7 @@ impl RelativeExplorer {
 
         let (panel_w, panel_h) = match edge {
             BarEdge::Left => (ThemeTokens::EXPLORER_LEFT_WIDTH, ThemeTokens::DOCK_LEFT_HEIGHT),
-            _ => (ThemeTokens::DOCK_WIDTH, ThemeTokens::EXPLORER_HEIGHT),
+            _ => (dock_width, ThemeTokens::EXPLORER_HEIGHT),
         };
 
         ui.allocate_ui_with_layout(
@@ -157,57 +185,82 @@ impl RelativeExplorer {
             egui::Layout::top_down(egui::Align::Min),
             |ui| {
                 ThemeTokens::explorer_frame().show(ui, |ui| {
-                    ui.set_min_size(egui::vec2(panel_w - 24.0, panel_h - 24.0));
+                    ui.set_min_size(egui::vec2(panel_w - 28.0, panel_h - 28.0));
 
-                    // Single-row explorer header
-                    ui.horizontal(|ui| {
-                        if ui
-                            .add_enabled(!self.history_back.is_empty(), egui::Button::new("←"))
+                    // Professional vector-aligned header
+                    ui.horizontal_centered(|ui| {
+                        ui.set_height(32.0);
+                        if symbol_button(ui, SymbolIcon::Back, !self.history_back.is_empty(), 30.0)
+                            .on_hover_text("Back")
                             .clicked()
                         {
                             self.go_back();
                         }
-                        if ui
-                            .add_enabled(!self.history_forward.is_empty(), egui::Button::new("→"))
-                            .clicked()
+                        if symbol_button(
+                            ui,
+                            SymbolIcon::Forward,
+                            !self.history_forward.is_empty(),
+                            30.0,
+                        )
+                        .on_hover_text("Forward")
+                        .clicked()
                         {
                             self.go_forward();
                         }
-                        if ui
-                            .add_enabled(current_path.parent().is_some(), egui::Button::new("↑"))
-                            .clicked()
+                        if symbol_button(
+                            ui,
+                            SymbolIcon::Up,
+                            current_path.parent().is_some(),
+                            30.0,
+                        )
+                        .on_hover_text("Parent folder")
+                        .clicked()
                         {
                             self.go_up();
                         }
 
+                        ui.add_space(6.0);
                         ui.label(
-                            RichText::new(current_path.to_string_lossy().to_string())
+                            RichText::new(Self::format_breadcrumb(&current_path))
                                 .color(ThemeTokens::TEXT_PRIMARY)
                                 .strong()
                                 .size(13.0),
-                        );
+                        )
+                        .on_hover_text(current_path.to_string_lossy().to_string());
 
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button("×").clicked() {
+                            if symbol_button(ui, SymbolIcon::Close, true, 30.0)
+                                .on_hover_text("Close explorer (Esc)")
+                                .clicked()
+                            {
                                 self.close();
                             }
-                            if action_button(ui, "OS", false).clicked() {
+                            if symbol_button(ui, SymbolIcon::External, true, 30.0)
+                                .on_hover_text("Open in OS Explorer")
+                                .clicked()
+                            {
                                 let _ = open::that(&current_path);
                             }
-                            if action_button(ui, "+ Folder", false).clicked() {
+                            if symbol_button(ui, SymbolIcon::FolderPlus, true, 30.0)
+                                .on_hover_text("New folder")
+                                .clicked()
+                            {
                                 self.creating_folder = !self.creating_folder;
                             }
                         });
                     });
 
+                    ui.add_space(4.0);
                     ui.separator();
+                    ui.add_space(4.0);
 
                     if self.creating_folder {
-                        ui.horizontal(|ui| {
+                        ui.horizontal_centered(|ui| {
+                            ui.set_height(34.0);
                             ui.add(
                                 egui::TextEdit::singleline(&mut self.new_folder_name)
-                                    .hint_text("Folder name")
-                                    .desired_width(220.0),
+                                    .hint_text("New folder name")
+                                    .desired_width(240.0),
                             );
                             if action_button(ui, "Create", true).clicked()
                                 && !self.new_folder_name.trim().is_empty()
@@ -224,113 +277,138 @@ impl RelativeExplorer {
                                 self.new_folder_name.clear();
                             }
                         });
+                        ui.add_space(4.0);
                         ui.separator();
+                        ui.add_space(4.0);
                     }
 
-                    ui.horizontal(|ui| {
+                    ui.horizontal_centered(|ui| {
+                        ui.set_height(30.0);
                         let prev_query = self.search_query.clone();
-                        search_input(ui, &mut self.search_query, "Filter...");
+                        search_input(ui, &mut self.search_query, "Filter current folder...");
                         if self.search_query != prev_query {
                             self.refresh();
                         }
 
-                        let prev_sort = self.sort_field.clone();
-                        egui::ComboBox::from_id_salt("sort_explorer")
-                            .selected_text(match self.sort_field {
-                                SortField::Name => "Name",
-                                SortField::Size => "Size",
-                                SortField::Modified => "Modified",
-                            })
-                            .show_ui(ui, |ui| {
-                                ui.selectable_value(&mut self.sort_field, SortField::Name, "Name");
-                                ui.selectable_value(&mut self.sort_field, SortField::Size, "Size");
-                                ui.selectable_value(
-                                    &mut self.sort_field,
-                                    SortField::Modified,
-                                    "Modified",
-                                );
-                            });
-                        if self.sort_field != prev_sort {
-                            self.refresh();
-                        }
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let prev_sort = self.sort_field.clone();
+                            egui::ComboBox::from_id_salt("sort_explorer")
+                                .width(88.0)
+                                .selected_text(match self.sort_field {
+                                    SortField::Name => "Name",
+                                    SortField::Size => "Size",
+                                    SortField::Modified => "Modified",
+                                })
+                                .show_ui(ui, |ui| {
+                                    ui.selectable_value(&mut self.sort_field, SortField::Name, "Name");
+                                    ui.selectable_value(&mut self.sort_field, SortField::Size, "Size");
+                                    ui.selectable_value(
+                                        &mut self.sort_field,
+                                        SortField::Modified,
+                                        "Modified",
+                                    );
+                                });
+                            if self.sort_field != prev_sort {
+                                self.refresh();
+                            }
+
+                            ui.label(
+                                RichText::new(format!("{} items", self.entries.len()))
+                                    .color(ThemeTokens::TEXT_MUTED)
+                                    .size(11.5),
+                            );
+                        });
                     });
 
+                    ui.add_space(4.0);
                     ui.separator();
 
                     if let Some(err) = &self.error_message {
+                        ui.add_space(10.0);
                         ui.label(RichText::new(err).color(ThemeTokens::ACCENT_CRIMSON));
                         return;
+                    }
+
+                    // Clean tabular column headers
+                    if !self.entries.is_empty() {
+                        ui.horizontal_centered(|ui| {
+                            ui.set_height(24.0);
+                            ui.add_space(32.0);
+                            ui.label(
+                                RichText::new("Name")
+                                    .color(ThemeTokens::TEXT_MUTED)
+                                    .size(11.0),
+                            );
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                ui.add_space(10.0);
+                                ui.label(
+                                    RichText::new("Modified")
+                                        .color(ThemeTokens::TEXT_MUTED)
+                                        .size(11.0),
+                                );
+                                ui.add_space(44.0);
+                                ui.label(
+                                    RichText::new("Size")
+                                        .color(ThemeTokens::TEXT_MUTED)
+                                        .size(11.0),
+                                );
+                            });
+                        });
                     }
 
                     let entries_snapshot = self.entries.clone();
                     let mut pending_nav: Option<PathBuf> = None;
                     let mut pending_preview: Option<FsEntry> = None;
                     let list_height = if self.preview_text.is_some() {
-                        panel_h - 210.0
+                        panel_h - 246.0
                     } else {
-                        panel_h - 125.0
+                        panel_h - 156.0
                     };
 
-                    ScrollArea::vertical().max_height(list_height.max(120.0)).show(ui, |ui| {
-                        if entries_snapshot.is_empty() {
-                            ui.label(
-                                RichText::new("Empty folder.")
-                                    .color(ThemeTokens::TEXT_MUTED)
-                                    .size(12.5),
-                            );
-                        }
-                        for entry in &entries_snapshot {
-                            let is_selected = self.selected_entry.as_ref() == Some(&entry.path);
-                            let prefix = if entry.is_dir { "▸" } else { "·" };
-                            let row_resp = ui.horizontal(|ui| {
-                                let label_resp = ui.selectable_label(
+                    ScrollArea::vertical()
+                        .max_height(list_height.max(110.0))
+                        .show(ui, |ui| {
+                            if entries_snapshot.is_empty() {
+                                ui.add_space(28.0);
+                                ui.vertical_centered(|ui| {
+                                    ui.label(
+                                        RichText::new("No items found in this folder.")
+                                            .color(ThemeTokens::TEXT_MUTED)
+                                            .size(12.5),
+                                    );
+                                });
+                            }
+                            for entry in &entries_snapshot {
+                                let is_selected = self.selected_entry.as_ref() == Some(&entry.path);
+                                let size_text = if entry.is_dir {
+                                    String::new()
+                                } else {
+                                    format_bytes(entry.size_bytes)
+                                };
+                                let resp = explorer_row(
+                                    ui,
+                                    &entry.name,
+                                    entry.is_dir,
+                                    &size_text,
+                                    &entry.modified_label,
                                     is_selected,
-                                    RichText::new(format!("{}  {}", prefix, entry.name))
-                                        .color(if entry.is_dir {
-                                            ThemeTokens::TEXT_PRIMARY
-                                        } else {
-                                            ThemeTokens::TEXT_SECONDARY
-                                        })
-                                        .size(13.0),
                                 );
-                                ui.with_layout(
-                                    egui::Layout::right_to_left(egui::Align::Center),
-                                    |ui| {
-                                        ui.label(
-                                            RichText::new(&entry.modified_label)
-                                                .color(ThemeTokens::TEXT_MUTED)
-                                                .monospace()
-                                                .size(11.0),
-                                        );
-                                        if !entry.is_dir {
-                                            ui.label(
-                                                RichText::new(format_bytes(entry.size_bytes))
-                                                    .color(ThemeTokens::TEXT_MUTED)
-                                                    .monospace()
-                                                    .size(11.0),
-                                            );
-                                        }
-                                    },
-                                );
-                                label_resp
-                            });
 
-                            let clicked_resp = row_resp.inner;
-                            if clicked_resp.double_clicked() {
-                                if entry.is_dir {
-                                    pending_nav = Some(entry.path.clone());
-                                } else {
-                                    let _ = open::that(&entry.path);
-                                }
-                            } else if clicked_resp.clicked() {
-                                if entry.is_dir {
-                                    pending_nav = Some(entry.path.clone());
-                                } else {
-                                    pending_preview = Some(entry.clone());
+                                if resp.double_clicked() {
+                                    if entry.is_dir {
+                                        pending_nav = Some(entry.path.clone());
+                                    } else {
+                                        let _ = open::that(&entry.path);
+                                    }
+                                } else if resp.clicked() {
+                                    if entry.is_dir {
+                                        pending_nav = Some(entry.path.clone());
+                                    } else {
+                                        pending_preview = Some(entry.clone());
+                                    }
                                 }
                             }
-                        }
-                    });
+                        });
 
                     if let Some(target) = pending_nav {
                         self.navigate_to(target, true);
@@ -338,16 +416,57 @@ impl RelativeExplorer {
                         self.load_preview(&entry);
                     }
 
-                    if let Some(preview) = &self.preview_text {
-                        ui.separator();
-                        ScrollArea::vertical().max_height(75.0).show(ui, |ui| {
-                            ui.label(
-                                RichText::new(preview)
-                                    .monospace()
-                                    .color(Color32::from_rgb(203, 213, 225))
-                                    .size(11.5),
-                            );
-                        });
+                    if let Some(preview) = self.preview_text.clone() {
+                        let preview_name = self
+                            .selected_entry
+                            .as_ref()
+                            .and_then(|p| p.file_name())
+                            .map(|s| s.to_string_lossy().to_string())
+                            .unwrap_or_else(|| "Preview".to_string());
+                        let mut close_preview = false;
+
+                        ui.add_space(6.0);
+                        egui::Frame::none()
+                            .fill(Color32::from_rgb(12, 16, 24))
+                            .stroke(egui::Stroke::new(1.0_f32, ThemeTokens::BORDER_SUBTLE))
+                            .rounding(egui::Rounding::same(8.0))
+                            .inner_margin(egui::Margin::symmetric(10.0, 6.0))
+                            .show(ui, |ui| {
+                                ui.horizontal_centered(|ui| {
+                                    ui.set_height(22.0);
+                                    ui.label(
+                                        RichText::new(preview_name)
+                                            .color(ThemeTokens::TEXT_PRIMARY)
+                                            .strong()
+                                            .size(11.5),
+                                    );
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            if symbol_button(ui, SymbolIcon::Close, true, 22.0)
+                                                .on_hover_text("Close preview")
+                                                .clicked()
+                                            {
+                                                close_preview = true;
+                                            }
+                                        },
+                                    );
+                                });
+                                ui.separator();
+                                ScrollArea::vertical().max_height(64.0).show(ui, |ui| {
+                                    ui.label(
+                                        RichText::new(preview)
+                                            .monospace()
+                                            .color(Color32::from_rgb(203, 213, 225))
+                                            .size(11.0),
+                                    );
+                                });
+                            });
+
+                        if close_preview {
+                            self.preview_text = None;
+                            self.selected_entry = None;
+                        }
                     }
                 });
             },

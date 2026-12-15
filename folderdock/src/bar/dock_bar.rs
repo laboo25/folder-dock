@@ -1,9 +1,10 @@
-use crate::components::{action_button, icon_badge_button};
+use crate::components::{
+    action_button, dock_folder_tile, drag_grip_handle, symbol_button, SymbolIcon,
+};
 use crate::explorer::RelativeExplorer;
-use crate::registry::{BarEdge, FolderRegistry};
+use crate::registry::{BarEdge, FolderRegistry, WorkingFolder};
 use crate::theme::ThemeTokens;
-use crate::version;
-use egui::{RichText, ScrollArea, Sense, ViewportCommand};
+use egui::{RichText, ScrollArea, ViewportCommand};
 
 pub struct DockBar {
     pending_accent: String,
@@ -18,18 +19,37 @@ impl Default for DockBar {
 }
 
 impl DockBar {
+    pub fn compute_dock_width(folders: &[WorkingFolder], explorer_open: bool) -> f32 {
+        let tiles_width: f32 = folders
+            .iter()
+            .map(|f| (f.label.chars().count() as f32 * 7.2 + 48.0).clamp(84.0, 176.0))
+            .sum();
+        let gaps = (folders.len().saturating_sub(1) as f32) * 6.0;
+        let controls_and_padding = 252.0;
+        let base = (tiles_width + gaps + controls_and_padding)
+            .clamp(ThemeTokens::DOCK_MIN_WIDTH, ThemeTokens::DOCK_MAX_WIDTH);
+
+        if explorer_open {
+            base.max(ThemeTokens::EXPLORER_MIN_WIDTH)
+        } else {
+            base
+        }
+    }
+
     pub fn render(
         &mut self,
         ui: &mut egui::Ui,
         ctx: &egui::Context,
         registry: &mut FolderRegistry,
         explorer: &mut RelativeExplorer,
+        dock_width: f32,
+        hide_requested: &mut bool,
     ) {
         let is_left = *registry.edge() == BarEdge::Left;
         let target_size = if is_left {
             egui::vec2(ThemeTokens::DOCK_LEFT_WIDTH, ThemeTokens::DOCK_LEFT_HEIGHT)
         } else {
-            egui::vec2(ThemeTokens::DOCK_WIDTH, ThemeTokens::DOCK_HEIGHT)
+            egui::vec2(dock_width, ThemeTokens::DOCK_HEIGHT)
         };
 
         ui.allocate_ui_with_layout(
@@ -39,40 +59,45 @@ impl DockBar {
                 ThemeTokens::dock_frame().show(ui, |ui| {
                     ui.set_min_size(egui::vec2(
                         target_size.x - 24.0,
-                        target_size.y - 16.0,
+                        target_size.y - 20.0,
                     ));
                     if is_left {
-                        self.render_vertical_contents(ui, ctx, registry, explorer);
+                        self.render_vertical_contents(
+                            ui,
+                            ctx,
+                            registry,
+                            explorer,
+                            hide_requested,
+                        );
                     } else {
-                        self.render_horizontal_contents(ui, ctx, registry, explorer);
+                        self.render_horizontal_contents(
+                            ui,
+                            ctx,
+                            registry,
+                            explorer,
+                            dock_width,
+                            hide_requested,
+                        );
                     }
                 });
             },
         );
     }
 
-    fn render_drag_handle(&self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        let grip = ui.add(
-            egui::Label::new(
-                RichText::new(format!(":: {}", version::APP_NAME))
-                    .color(ThemeTokens::TEXT_PRIMARY)
-                    .strong()
-                    .size(13.0),
-            )
-            .sense(Sense::drag()),
-        );
-        if grip.hovered() {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+    fn cycle_edge(edge: &BarEdge) -> BarEdge {
+        match edge {
+            BarEdge::Top => BarEdge::Bottom,
+            BarEdge::Bottom => BarEdge::Left,
+            BarEdge::Left => BarEdge::Top,
         }
-        if grip.dragged() {
-            ctx.send_viewport_cmd(ViewportCommand::StartDrag);
+    }
+
+    fn edge_label(edge: &BarEdge) -> &'static str {
+        match edge {
+            BarEdge::Top => "Top",
+            BarEdge::Bottom => "Bottom",
+            BarEdge::Left => "Left",
         }
-        ui.label(
-            RichText::new(format!("v{}", version::APP_VERSION))
-                .color(ThemeTokens::TEXT_MUTED)
-                .monospace()
-                .size(11.0),
-        );
     }
 
     fn render_horizontal_contents(
@@ -81,22 +106,32 @@ impl DockBar {
         ctx: &egui::Context,
         registry: &mut FolderRegistry,
         explorer: &mut RelativeExplorer,
+        dock_width: f32,
+        hide_requested: &mut bool,
     ) {
         ui.horizontal_centered(|ui| {
-            self.render_drag_handle(ui, ctx);
-            ui.separator();
+            ui.set_height(34.0);
+            let grip = drag_grip_handle(ui);
+            if grip.dragged() {
+                ctx.send_viewport_cmd(ViewportCommand::StartDrag);
+            }
 
             let folders = registry.folders().to_vec();
             let mut remove_id: Option<String> = None;
 
+            let max_scroll_w = (dock_width - 252.0).max(100.0);
             ScrollArea::horizontal()
-                .max_width((ThemeTokens::DOCK_WIDTH - 360.0).max(240.0))
+                .max_width(max_scroll_w)
+                .max_height(34.0)
                 .show(ui, |ui| {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_centered(|ui| {
+                        ui.set_height(34.0);
                         for folder in folders {
                             let accent = ThemeTokens::parse_accent(&folder.accent);
-                            let active = explorer.active_folder_id.as_deref() == Some(&folder.id);
-                            let resp = icon_badge_button(ui, &folder.label, accent, active);
+                            let active =
+                                explorer.active_folder_id.as_deref() == Some(&folder.id);
+                            let resp =
+                                dock_folder_tile(ui, &folder.label, accent, active, false);
 
                             if resp.clicked() {
                                 explorer.toggle_for_folder(&folder);
@@ -134,44 +169,36 @@ impl DockBar {
             }
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .add(
-                        egui::Button::new(
-                            RichText::new("×").color(ThemeTokens::TEXT_MUTED).size(14.0),
-                        )
-                        .frame(false),
-                    )
-                    .on_hover_text("Quit FolderDock")
+                if symbol_button(ui, SymbolIcon::Minus, true, 32.0)
+                    .on_hover_text("Hide dock to system tray")
                     .clicked()
                 {
-                    ctx.send_viewport_cmd(ViewportCommand::Close);
+                    *hide_requested = true;
                 }
 
-                if action_button(ui, "+ Folder", true).clicked() {
+                if action_button(ui, "+ Add", true).clicked() {
                     if let Some(picked) = rfd::FileDialog::new().pick_folder() {
                         let added = registry.add_folder(picked, None, &self.pending_accent);
                         explorer.toggle_for_folder(&added);
                     }
                 }
 
-                egui::ComboBox::from_id_salt("bar_edge_select")
-                    .width(68.0)
-                    .selected_text(match registry.edge() {
-                        BarEdge::Top => "Top",
-                        BarEdge::Bottom => "Bottom",
-                        BarEdge::Left => "Left",
-                    })
-                    .show_ui(ui, |ui| {
-                        if ui.selectable_label(*registry.edge() == BarEdge::Top, "Top").clicked() {
-                            registry.set_edge(BarEdge::Top);
-                        }
-                        if ui.selectable_label(*registry.edge() == BarEdge::Bottom, "Bottom").clicked() {
-                            registry.set_edge(BarEdge::Bottom);
-                        }
-                        if ui.selectable_label(*registry.edge() == BarEdge::Left, "Left").clicked() {
-                            registry.set_edge(BarEdge::Left);
-                        }
-                    });
+                let current_edge = registry.edge().clone();
+                if action_button(ui, Self::edge_label(&current_edge), false)
+                    .on_hover_text("Switch dock edge (Top / Bottom / Left)")
+                    .clicked()
+                {
+                    registry.set_edge(Self::cycle_edge(&current_edge));
+                }
+
+                let (sep_rect, _) = ui.allocate_exact_size(egui::vec2(7.0, 20.0), egui::Sense::hover());
+                ui.painter().line_segment(
+                    [
+                        egui::pos2(sep_rect.center().x, sep_rect.top()),
+                        egui::pos2(sep_rect.center().x, sep_rect.bottom()),
+                    ],
+                    egui::Stroke::new(1.0_f32, ThemeTokens::BORDER_SUBTLE),
+                );
             });
         });
     }
@@ -182,38 +209,38 @@ impl DockBar {
         ctx: &egui::Context,
         registry: &mut FolderRegistry,
         explorer: &mut RelativeExplorer,
+        hide_requested: &mut bool,
     ) {
         ui.vertical(|ui| {
             ui.horizontal(|ui| {
-                self.render_drag_handle(ui, ctx);
+                ui.set_height(34.0);
+                let grip = drag_grip_handle(ui);
+                if grip.dragged() {
+                    ctx.send_viewport_cmd(ViewportCommand::StartDrag);
+                }
+
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui
-                        .add(
-                            egui::Button::new(
-                                RichText::new("×").color(ThemeTokens::TEXT_MUTED).size(14.0),
-                            )
-                            .frame(false),
-                        )
-                        .on_hover_text("Quit FolderDock")
+                    if symbol_button(ui, SymbolIcon::Minus, true, 32.0)
+                        .on_hover_text("Hide dock to system tray")
                         .clicked()
                     {
-                        ctx.send_viewport_cmd(ViewportCommand::Close);
+                        *hide_requested = true;
                     }
                 });
             });
 
-            ui.separator();
+            ui.add_space(4.0);
 
             let folders = registry.folders().to_vec();
             let mut remove_id: Option<String> = None;
 
             ScrollArea::vertical()
-                .max_height(ThemeTokens::DOCK_LEFT_HEIGHT - 120.0)
+                .max_height(ThemeTokens::DOCK_LEFT_HEIGHT - 108.0)
                 .show(ui, |ui| {
                     for folder in folders {
                         let accent = ThemeTokens::parse_accent(&folder.accent);
                         let active = explorer.active_folder_id.as_deref() == Some(&folder.id);
-                        let resp = icon_badge_button(ui, &folder.label, accent, active);
+                        let resp = dock_folder_tile(ui, &folder.label, accent, active, true);
 
                         if resp.clicked() {
                             explorer.toggle_for_folder(&folder);
@@ -244,28 +271,22 @@ impl DockBar {
             }
 
             ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-                ui.horizontal(|ui| {
-                    if action_button(ui, "+ Folder", true).clicked() {
+                ui.horizontal_centered(|ui| {
+                    ui.set_height(34.0);
+                    if action_button(ui, "+ Add", true).clicked() {
                         if let Some(picked) = rfd::FileDialog::new().pick_folder() {
                             let added = registry.add_folder(picked, None, &self.pending_accent);
                             explorer.toggle_for_folder(&added);
                         }
                     }
 
-                    egui::ComboBox::from_id_salt("bar_edge_select_vert")
-                        .width(68.0)
-                        .selected_text("Left")
-                        .show_ui(ui, |ui| {
-                            if ui.selectable_label(false, "Top").clicked() {
-                                registry.set_edge(BarEdge::Top);
-                            }
-                            if ui.selectable_label(false, "Bottom").clicked() {
-                                registry.set_edge(BarEdge::Bottom);
-                            }
-                            if ui.selectable_label(true, "Left").clicked() {
-                                registry.set_edge(BarEdge::Left);
-                            }
-                        });
+                    let current_edge = registry.edge().clone();
+                    if action_button(ui, Self::edge_label(&current_edge), false)
+                        .on_hover_text("Switch dock edge (Top / Bottom / Left)")
+                        .clicked()
+                    {
+                        registry.set_edge(Self::cycle_edge(&current_edge));
+                    }
                 });
             });
         });

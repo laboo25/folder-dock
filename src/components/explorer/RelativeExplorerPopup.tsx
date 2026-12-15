@@ -229,7 +229,7 @@ export function RelativeExplorerPopup({
 
   return (
     <div
-      className="absolute z-40 bg-[#141923]/96 backdrop-blur-md border border-white/12 rounded-xl shadow-2xl flex flex-col overflow-hidden transition-settle"
+      className="absolute z-40 explorer-surface backdrop-blur-xl rounded-2xl flex flex-col overflow-hidden transition-settle"
       style={{
         left: `${popupLeft}px`,
         top: `${popupTop}px`,
@@ -239,15 +239,15 @@ export function RelativeExplorerPopup({
       role="region"
       aria-label={`Explorer for ${folder.label}`}
     >
-      {/* Minimal single-line header */}
-      <div className="flex items-center justify-between gap-3 px-3 py-2 border-b border-white/[0.08]">
-        <div className="flex items-center gap-1 min-w-0">
+      {/* Row 1: Navigation arrows, breadcrumbs, and folder/file actions */}
+      <div className="h-11 flex items-center justify-between gap-2 px-3 border-b border-white/[0.08] shrink-0">
+        <div className="flex items-center gap-1 min-w-0 flex-1">
           <button
             type="button"
             onClick={goBack}
             disabled={historyBack.length === 0}
             aria-label="Back"
-            className="p-1.5 rounded-md text-[#94a3b8] hover:text-[#f1f5f9] hover:bg-white/[0.06] disabled:opacity-25 cursor-pointer"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07] disabled:opacity-25 cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
           </button>
@@ -256,7 +256,7 @@ export function RelativeExplorerPopup({
             onClick={goForward}
             disabled={historyForward.length === 0}
             aria-label="Forward"
-            className="p-1.5 rounded-md text-[#94a3b8] hover:text-[#f1f5f9] hover:bg-white/[0.06] disabled:opacity-25 cursor-pointer"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07] disabled:opacity-25 cursor-pointer shrink-0"
           >
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
@@ -265,14 +265,16 @@ export function RelativeExplorerPopup({
             onClick={goUp}
             disabled={!canGoUp}
             aria-label="Up"
-            className="p-1.5 rounded-md text-[#94a3b8] hover:text-[#f1f5f9] hover:bg-white/[0.06] disabled:opacity-25 cursor-pointer"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07] disabled:opacity-25 cursor-pointer shrink-0"
           >
             <ArrowUp className="w-3.5 h-3.5" />
           </button>
 
+          <span className="w-px h-4 bg-white/[0.08] mx-1 shrink-0" aria-hidden="true" />
+
           <nav
             aria-label="Breadcrumbs"
-            className="flex items-center gap-1 ml-1 overflow-x-auto explorer-scroll"
+            className="flex items-center gap-1 min-w-0 overflow-x-auto explorer-scroll"
           >
             {breadcrumbs.map((crumb, idx) => {
               const isLast = idx === breadcrumbs.length - 1;
@@ -286,13 +288,16 @@ export function RelativeExplorerPopup({
                   <button
                     type="button"
                     onClick={() => navigateTo(crumb.path, true)}
-                    className={`px-1.5 py-0.5 rounded text-xs cursor-pointer whitespace-nowrap transition-colors ${
+                    className={`h-7 px-2 rounded-md text-xs cursor-pointer whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
                       isLast
-                        ? 'text-[#f1f5f9] font-medium'
-                        : 'text-[#94a3b8] hover:text-[#f1f5f9]'
+                        ? 'text-[#f8fafc] font-semibold bg-white/[0.06]'
+                        : 'text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.04]'
                     }`}
                   >
-                    {crumb.label}
+                    {idx === 0 && (
+                      <Folder className="w-3.5 h-3.5 shrink-0" style={{ color: accentHex }} />
+                    )}
+                    <span>{crumb.label}</span>
                   </button>
                 </div>
               );
@@ -300,52 +305,7 @@ export function RelativeExplorerPopup({
           </nav>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <SearchField
-            value={query}
-            onChange={setQuery}
-            placeholder="Filter..."
-            className="w-36 sm:w-48"
-          />
-
-          <select
-            aria-label="Sort"
-            value={sortField}
-            onChange={(e) => setSortField(e.target.value as SortField)}
-            className="bg-[#0e121a] border border-white/10 rounded-lg px-2 py-1.5 text-xs text-[#cbd5e1] focus:outline-none focus:border-[#3b82f6] cursor-pointer"
-          >
-            <option value="name">Name</option>
-            <option value="size">Size</option>
-            <option value="modified">Modified</option>
-          </select>
-
-          <div className="flex items-center bg-[#0e121a] border border-white/10 rounded-lg p-0.5">
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              aria-label="List view"
-              className={`p-1 rounded cursor-pointer ${
-                viewMode === 'list'
-                  ? 'bg-[#252e3d] text-[#f1f5f9]'
-                  : 'text-[#64748b] hover:text-[#cbd5e1]'
-              }`}
-            >
-              <List className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('grid')}
-              aria-label="Grid view"
-              className={`p-1 rounded cursor-pointer ${
-                viewMode === 'grid'
-                  ? 'bg-[#252e3d] text-[#f1f5f9]'
-                  : 'text-[#64748b] hover:text-[#cbd5e1]'
-              }`}
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
+        <div className="flex items-center gap-1 shrink-0 pl-2 border-l border-white/[0.08]">
           <button
             type="button"
             onClick={() => {
@@ -354,7 +314,7 @@ export function RelativeExplorerPopup({
             }}
             title="New folder"
             aria-label="New folder"
-            className="p-1.5 rounded-md text-[#94a3b8] hover:text-[#f1f5f9] hover:bg-white/[0.06] cursor-pointer"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07] cursor-pointer"
           >
             <FolderPlus className="w-3.5 h-3.5" />
           </button>
@@ -367,7 +327,7 @@ export function RelativeExplorerPopup({
             }}
             title="New file"
             aria-label="New file"
-            className="p-1.5 rounded-md text-[#94a3b8] hover:text-[#f1f5f9] hover:bg-white/[0.06] cursor-pointer"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07] cursor-pointer"
           >
             <FilePlus2 className="w-3.5 h-3.5" />
           </button>
@@ -377,7 +337,7 @@ export function RelativeExplorerPopup({
             onClick={handleCopyPath}
             title="Copy path"
             aria-label="Copy path"
-            className="p-1.5 rounded-md text-[#94a3b8] hover:text-[#f1f5f9] hover:bg-white/[0.06] cursor-pointer"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07] cursor-pointer"
           >
             {copiedPath ? (
               <Check className="w-3.5 h-3.5 text-[#16a34a]" />
@@ -391,16 +351,70 @@ export function RelativeExplorerPopup({
             onClick={onClose}
             title="Close explorer"
             aria-label="Close explorer"
-            className="p-1.5 rounded-md text-[#94a3b8] hover:text-[#f1f5f9] hover:bg-white/[0.06] cursor-pointer"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07] cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
+      {/* Row 2: Filter search, count, sort, and view mode */}
+      <div className="h-10 flex items-center justify-between gap-2 px-3 bg-white/[0.02] border-b border-white/[0.06] shrink-0">
+        <SearchField
+          value={query}
+          onChange={setQuery}
+          placeholder="Filter current folder..."
+          className="flex-1 max-w-xs h-7"
+        />
+
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="font-mono-tabular text-[11px] text-[#64748b] whitespace-nowrap hidden sm:inline">
+            {visibleEntries.length} {visibleEntries.length === 1 ? 'item' : 'items'}
+          </span>
+
+          <select
+            aria-label="Sort"
+            value={sortField}
+            onChange={(e) => setSortField(e.target.value as SortField)}
+            className="h-7 bg-[#0f141d] border border-white/10 rounded-md px-2 text-xs text-[#cbd5e1] focus:outline-none focus:border-[#3b82f6] cursor-pointer"
+          >
+            <option value="name">Sort: Name</option>
+            <option value="size">Sort: Size</option>
+            <option value="modified">Sort: Modified</option>
+          </select>
+
+          <div className="h-7 flex items-center bg-[#0f141d] border border-white/10 rounded-md p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              aria-label="List view"
+              className={`h-6 w-6 inline-flex items-center justify-center rounded cursor-pointer ${
+                viewMode === 'list'
+                  ? 'bg-[#252e3d] text-[#f8fafc]'
+                  : 'text-[#64748b] hover:text-[#cbd5e1]'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              aria-label="Grid view"
+              className={`h-6 w-6 inline-flex items-center justify-center rounded cursor-pointer ${
+                viewMode === 'grid'
+                  ? 'bg-[#252e3d] text-[#f8fafc]'
+                  : 'text-[#64748b] hover:text-[#cbd5e1]'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
       {/* Inline Create Row */}
       {creatingMode && (
-        <div className="flex items-center gap-2 px-3 py-2 bg-[#0e121a] border-b border-white/[0.08]">
+        <div className="flex items-center gap-2 px-3 py-2 bg-[#0e121a] border-b border-white/[0.08] shrink-0">
           <input
             type="text"
             autoFocus
@@ -410,9 +424,9 @@ export function RelativeExplorerPopup({
               if (e.key === 'Enter') submitCreate();
             }}
             placeholder={
-              creatingMode === 'folder' ? 'Folder name...' : 'File name...'
+              creatingMode === 'folder' ? 'New folder name...' : 'New file name...'
             }
-            className="flex-1 bg-[#141923] border border-white/15 rounded-md px-2.5 py-1 text-xs text-[#f1f5f9] placeholder:text-[#64748b] focus:outline-none focus:border-[#3b82f6]"
+            className="flex-1 h-8 bg-[#141923] border border-white/15 rounded-lg px-2.5 text-xs text-[#f8fafc] placeholder:text-[#64748b] focus:outline-none focus:border-[#3b82f6]"
           />
           <ActionButton variant="primary" size="sm" onClick={submitCreate}>
             Create
@@ -429,167 +443,184 @@ export function RelativeExplorerPopup({
 
       {/* Main Content Area */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
-        <div className="flex-1 overflow-y-auto explorer-scroll p-2">
-          {visibleEntries.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-xs text-[#64748b]">
-              {query ? 'No matching items.' : 'Empty folder.'}
-            </div>
-          ) : viewMode === 'list' ? (
-            <div className="divide-y divide-white/[0.04]">
-              {visibleEntries.map((entry) => {
-                const isSelected = selectedFile?.path === entry.path;
-                const isRenaming = renamingPath === entry.path;
-                return (
-                  <div
-                    key={entry.id}
-                    className={`group flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg transition-colors ${
-                      isSelected ? 'bg-white/[0.08]' : 'hover:bg-white/[0.04]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                      {entry.type === 'folder' ? (
-                        <Folder
-                          className="w-4 h-4 shrink-0"
-                          style={{ color: accentHex }}
-                        />
-                      ) : entry.extension === 'rs' ||
-                        entry.extension === 'toml' ||
-                        entry.extension === 'json' ||
-                        entry.extension === 'css' ? (
-                        <FileCode2 className="w-4 h-4 text-[#94a3b8] shrink-0" />
-                      ) : (
-                        <FileText className="w-4 h-4 text-[#94a3b8] shrink-0" />
-                      )}
-
-                      {isRenaming ? (
-                        <div className="flex items-center gap-1.5 flex-1">
-                          <input
-                            type="text"
-                            autoFocus
-                            value={renameDraft}
-                            onChange={(e) => setRenameDraft(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') submitRename();
-                            }}
-                            className="flex-1 bg-[#0e121a] border border-[#3b82f6] rounded px-2 py-0.5 text-xs text-[#f1f5f9] focus:outline-none"
-                          />
-                          <ActionButton variant="primary" size="sm" onClick={submitRename}>
-                            Save
-                          </ActionButton>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (entry.type === 'folder') {
-                              navigateTo(entry.path, true);
-                            } else {
-                              setSelectedFile(entry);
-                            }
-                          }}
-                          className="text-left text-xs font-medium text-[#f1f5f9] truncate cursor-pointer flex-1"
-                        >
-                          {entry.name}
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-3 shrink-0">
-                      <div className="hidden group-hover:flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRenamingPath(entry.path);
-                            setRenameDraft(entry.name);
-                          }}
-                          aria-label={`Rename ${entry.name}`}
-                          className="p-1 rounded text-[#94a3b8] hover:text-[#f1f5f9] cursor-pointer"
-                        >
-                          <Pencil className="w-3 h-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (selectedFile?.path === entry.path) {
-                              setSelectedFile(null);
-                            }
-                            onDeleteNode(entry.path);
-                          }}
-                          aria-label={`Delete ${entry.name}`}
-                          className="p-1 rounded text-[#94a3b8] hover:text-[#fca5a5] cursor-pointer"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      </div>
-
-                      <span className="font-mono-tabular text-[11px] text-[#64748b] w-14 text-right">
-                        {entry.type === 'folder'
-                          ? `${entry.children?.length ?? 0}`
-                          : formatBytes(entry.sizeBytes)}
-                      </span>
-                      <span className="font-mono-tabular text-[11px] text-[#64748b] hidden sm:inline">
-                        {entry.modifiedAt}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1">
-              {visibleEntries.map((entry) => {
-                const isSelected = selectedFile?.path === entry.path;
-                return (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    onClick={() => {
-                      if (entry.type === 'folder') {
-                        navigateTo(entry.path, true);
-                      } else {
-                        setSelectedFile(entry);
-                      }
-                    }}
-                    className={`flex flex-col items-start gap-2 p-2.5 rounded-lg border text-left cursor-pointer transition-colors ${
-                      isSelected
-                        ? 'bg-white/[0.08] border-[#3b82f6]/60'
-                        : 'bg-[#0e121a]/60 border-white/[0.06] hover:bg-white/[0.04]'
-                    }`}
-                  >
-                    {entry.type === 'folder' ? (
-                      <Folder className="w-4 h-4" style={{ color: accentHex }} />
-                    ) : (
-                      <FileText className="w-4 h-4 text-[#94a3b8]" />
-                    )}
-                    <div className="w-full min-w-0">
-                      <p className="text-xs font-medium text-[#f1f5f9] truncate">
-                        {entry.name}
-                      </p>
-                      <p className="font-mono-tabular text-[10px] text-[#64748b] mt-0.5">
-                        {entry.type === 'folder'
-                          ? `${entry.children?.length ?? 0} items`
-                          : formatBytes(entry.sizeBytes)}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
+        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+          {viewMode === 'list' && visibleEntries.length > 0 && (
+            <div className="h-7 flex items-center justify-between gap-2 px-5 border-b border-white/[0.05] text-[11px] font-medium text-[#64748b] shrink-0">
+              <span>Name</span>
+              <div className="flex items-center gap-3 shrink-0">
+                <span className="w-16 text-right">Size</span>
+                <span className="w-24 text-right hidden sm:inline">Modified</span>
+              </div>
             </div>
           )}
+
+          <div className="flex-1 overflow-y-auto explorer-scroll p-2">
+            {visibleEntries.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-[#64748b]">
+                {query ? 'No matching items found.' : 'This folder is empty.'}
+              </div>
+            ) : viewMode === 'list' ? (
+              <div className="space-y-0.5">
+                {visibleEntries.map((entry) => {
+                  const isSelected = selectedFile?.path === entry.path;
+                  const isRenaming = renamingPath === entry.path;
+                  return (
+                    <div
+                      key={entry.id}
+                      className={`group h-9 flex items-center justify-between gap-2 px-3 rounded-lg transition-colors ${
+                        isSelected ? 'bg-white/[0.09]' : 'hover:bg-white/[0.045]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        {entry.type === 'folder' ? (
+                          <Folder
+                            className="w-4 h-4 shrink-0"
+                            style={{ color: accentHex }}
+                          />
+                        ) : entry.extension === 'rs' ||
+                          entry.extension === 'toml' ||
+                          entry.extension === 'json' ||
+                          entry.extension === 'css' ? (
+                          <FileCode2 className="w-4 h-4 text-[#94a3b8] shrink-0" />
+                        ) : (
+                          <FileText className="w-4 h-4 text-[#94a3b8] shrink-0" />
+                        )}
+
+                        {isRenaming ? (
+                          <div className="flex items-center gap-1.5 flex-1">
+                            <input
+                              type="text"
+                              autoFocus
+                              value={renameDraft}
+                              onChange={(e) => setRenameDraft(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') submitRename();
+                              }}
+                              className="flex-1 h-7 bg-[#0e121a] border border-[#3b82f6] rounded-md px-2 text-xs text-[#f8fafc] focus:outline-none"
+                            />
+                            <ActionButton variant="primary" size="sm" onClick={submitRename}>
+                              Save
+                            </ActionButton>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (entry.type === 'folder') {
+                                navigateTo(entry.path, true);
+                              } else {
+                                setSelectedFile(entry);
+                              }
+                            }}
+                            className="text-left text-xs font-medium text-[#e2e8f0] hover:text-white truncate cursor-pointer flex-1"
+                          >
+                            {entry.name}
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        <div className="hidden group-hover:flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRenamingPath(entry.path);
+                              setRenameDraft(entry.name);
+                            }}
+                            aria-label={`Rename ${entry.name}`}
+                            className="h-6 w-6 inline-flex items-center justify-center rounded text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.08] cursor-pointer"
+                          >
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (selectedFile?.path === entry.path) {
+                                setSelectedFile(null);
+                              }
+                              onDeleteNode(entry.path);
+                            }}
+                            aria-label={`Delete ${entry.name}`}
+                            className="h-6 w-6 inline-flex items-center justify-center rounded text-[#94a3b8] hover:text-[#fca5a5] hover:bg-[#dc2626]/15 cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+
+                        <span className="font-mono-tabular text-[11px] text-[#64748b] w-16 text-right">
+                          {entry.type === 'folder'
+                            ? `${entry.children?.length ?? 0} items`
+                            : formatBytes(entry.sizeBytes)}
+                        </span>
+                        <span className="font-mono-tabular text-[11px] text-[#64748b] w-24 text-right hidden sm:inline">
+                          {entry.modifiedAt}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1">
+                {visibleEntries.map((entry) => {
+                  const isSelected = selectedFile?.path === entry.path;
+                  return (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      onClick={() => {
+                        if (entry.type === 'folder') {
+                          navigateTo(entry.path, true);
+                        } else {
+                          setSelectedFile(entry);
+                        }
+                      }}
+                      className={`flex flex-col items-start gap-2.5 p-3 rounded-xl border text-left cursor-pointer transition-colors ${
+                        isSelected
+                          ? 'bg-white/[0.09] border-[#3b82f6]/60'
+                          : 'bg-[#0e121a]/65 border-white/[0.07] hover:bg-white/[0.05]'
+                      }`}
+                    >
+                      {entry.type === 'folder' ? (
+                        <Folder className="w-4 h-4" style={{ color: accentHex }} />
+                      ) : (
+                        <FileText className="w-4 h-4 text-[#94a3b8]" />
+                      )}
+                      <div className="w-full min-w-0">
+                        <p className="text-xs font-medium text-[#f1f5f9] truncate">
+                          {entry.name}
+                        </p>
+                        <p className="font-mono-tabular text-[10px] text-[#64748b] mt-0.5">
+                          {entry.type === 'folder'
+                            ? `${entry.children?.length ?? 0} items`
+                            : formatBytes(entry.sizeBytes)}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Minimal Split File Preview */}
         {selectedFile && (
-          <div className="w-64 sm:w-72 border-l border-white/[0.08] bg-[#0e121a]/80 flex flex-col shrink-0">
-            <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/[0.08]">
-              <span className="text-xs font-medium text-[#f1f5f9] truncate">
-                {selectedFile.name}
-              </span>
+          <div className="w-64 sm:w-72 border-l border-white/[0.08] bg-[#0d1119]/90 flex flex-col shrink-0">
+            <div className="h-10 flex items-center justify-between gap-2 px-3 border-b border-white/[0.08] shrink-0">
+              <div className="min-w-0 flex items-center gap-2">
+                <span className="text-xs font-medium text-[#f1f5f9] truncate">
+                  {selectedFile.name}
+                </span>
+                <span className="font-mono-tabular text-[11px] text-[#64748b] shrink-0">
+                  {formatBytes(selectedFile.sizeBytes)}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => setSelectedFile(null)}
                 aria-label="Close preview"
-                className="p-1 rounded text-[#64748b] hover:text-[#f1f5f9] cursor-pointer"
+                className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#64748b] hover:text-[#f1f5f9] hover:bg-white/[0.06] cursor-pointer shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
               </button>

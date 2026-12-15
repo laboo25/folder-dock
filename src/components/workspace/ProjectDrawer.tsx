@@ -27,12 +27,12 @@ export function ProjectDrawer({ section, onClose }: ProjectDrawerProps) {
     <div className="fixed inset-0 z-50 flex justify-end bg-black/55 backdrop-blur-[2px]">
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
       <aside
-        className="relative z-10 w-full max-w-xl h-full bg-[#161b24] border-l border-white/12 shadow-2xl flex flex-col"
+        className="relative z-10 w-full max-w-xl h-full explorer-surface border-l border-white/12 flex flex-col"
         aria-label={title}
       >
-        <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-white/10">
+        <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-white/[0.08]">
           <div>
-            <h2 className="font-display text-base font-semibold text-[#f1f5f9]">
+            <h2 className="font-display text-base font-semibold text-[#f8fafc]">
               {title}
             </h2>
             <p className="text-xs text-[#94a3b8] mt-0.5">
@@ -43,7 +43,7 @@ export function ProjectDrawer({ section, onClose }: ProjectDrawerProps) {
             type="button"
             onClick={onClose}
             aria-label="Close panel"
-            className="p-1.5 rounded-lg text-[#94a3b8] hover:text-[#f1f5f9] hover:bg-white/[0.06] cursor-pointer"
+            className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07] cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>

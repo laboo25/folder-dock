@@ -1,22 +1,22 @@
 import {
   ChevronLeft,
   ChevronRight,
+  GripVertical,
   LayoutPanelLeft,
   LayoutPanelTop,
+  Minus,
   PanelBottom,
   Plus,
   Trash2,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { ActionButton } from '@/src/components/ui/ActionButton';
-import { AppIcon } from '@/src/components/ui/AppIcon';
 import { FolderGlyph } from '@/src/components/ui/FolderGlyph';
 import {
   getAccentHex,
   type BarEdge,
   type PinnedWorkingFolder,
 } from '@/src/registry/barRegistry';
-import { APP_META } from '@/src/registry/appMeta';
 
 export interface AnchorBox {
   left: number;
@@ -38,6 +38,7 @@ interface FolderBarProps {
   onMoveFolder: (id: string, delta: number) => void;
   onChangeEdge: (edge: BarEdge) => void;
   onToggleCompact: () => void;
+  onHideToTray: () => void;
 }
 
 export function FolderBar({
@@ -53,6 +54,7 @@ export function FolderBar({
   onMoveFolder,
   onChangeEdge,
   onToggleCompact,
+  onHideToTray,
 }: FolderBarProps) {
   const barRef = useRef<HTMLDivElement | null>(null);
   const isVertical = edge === 'left';
@@ -81,7 +83,7 @@ export function FolderBar({
       ro.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [edge, compactLabels, folders.length, stageRef, onBarBoxChange]);
+  }, [edge, compactLabels, activeFolderId, folders.length, stageRef, onBarBoxChange]);
 
   const containerPositionClass =
     edge === 'top'
@@ -98,41 +100,51 @@ export function FolderBar({
     >
       <div
         ref={barRef}
-        className={`pointer-events-auto bg-[#141923]/92 backdrop-blur-md border border-white/10 rounded-xl shadow-2xl flex ${
+        className={`pointer-events-auto dock-surface backdrop-blur-xl rounded-2xl flex ${
           isVertical
-            ? 'flex-col h-full p-2.5 gap-2.5'
-            : 'items-center justify-between gap-3 px-3 py-1.5 w-full max-w-5xl'
+            ? 'flex-col h-full p-2.5 gap-2'
+            : `items-center justify-between gap-2.5 px-3 py-2 w-fit max-w-5xl ${
+                activeFolderId ? 'min-w-[580px]' : 'min-w-[380px]'
+              }`
         }`}
         role="toolbar"
         aria-label="Working folders productivity bar"
       >
         <div
-          className={`flex items-center gap-2 shrink-0 ${
+          className={`flex items-center shrink-0 ${
             isVertical
-              ? 'justify-between pb-2 border-b border-white/10'
-              : 'pr-2.5 border-r border-white/10'
+              ? 'justify-between h-8 pb-2 border-b border-white/[0.08]'
+              : 'h-8 pr-1.5 border-r border-white/[0.08]'
           }`}
         >
-          <div className="flex items-center gap-1.5">
-            <AppIcon size={18} />
-            <span className="font-display text-xs font-semibold text-[#f1f5f9] whitespace-nowrap">
-              {APP_META.name}
-            </span>
-          </div>
-          <span className="font-mono-tabular text-[11px] text-[#64748b] whitespace-nowrap">
-            v{APP_META.version}
+          <span
+            className="text-[#64748b] hover:text-[#cbd5e1] cursor-grab select-none inline-flex items-center justify-center h-6 w-5"
+            title="Drag dock"
+          >
+            <GripVertical className="w-3.5 h-3.5" />
           </span>
+          {isVertical && (
+            <button
+              type="button"
+              onClick={onHideToTray}
+              title="Hide dock to system tray"
+              aria-label="Hide dock to system tray"
+              className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-[#94a3b8] hover:text-[#f1f5f9] hover:bg-white/[0.07] cursor-pointer"
+            >
+              <Minus className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
         <div
           className={`flex ${
             isVertical
               ? 'flex-col gap-1 flex-1 overflow-y-auto explorer-scroll'
-              : 'items-center gap-1 flex-1 overflow-x-auto explorer-scroll'
+              : 'items-center gap-1.5 flex-1 overflow-x-auto explorer-scroll'
           }`}
         >
           {folders.length === 0 ? (
-            <span className="text-xs text-[#64748b] px-2 py-1">
+            <span className="text-xs text-[#64748b] px-2 py-1 whitespace-nowrap">
               Pin a folder to start.
             </span>
           ) : (
@@ -142,26 +154,21 @@ export function FolderBar({
               return (
                 <div
                   key={folder.id}
-                  className={`group relative flex items-center shrink-0 ${
-                    isVertical ? 'w-full' : ''
+                  className={`group relative h-8 flex items-center rounded-lg transition-settle transition-colors shrink-0 ${
+                    isVertical ? 'w-full justify-between' : ''
+                  } ${
+                    isActive
+                      ? 'bg-white/[0.12] text-[#f8fafc] ring-1 ring-white/[0.14]'
+                      : 'bg-white/[0.03] hover:bg-white/[0.07] text-[#cbd5e1] hover:text-[#f8fafc]'
                   }`}
                 >
                   <button
                     type="button"
                     onClick={() => onSelectFolder(folder)}
                     title={`${folder.label} · ${folder.path}`}
-                    className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-settle transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#3b82f6] ${
-                      isVertical ? 'w-full' : ''
-                    } ${
-                      isActive
-                        ? 'bg-white/[0.1] text-[#f1f5f9]'
-                        : 'bg-transparent hover:bg-white/[0.06] text-[#cbd5e1] hover:text-[#f1f5f9]'
+                    className={`h-full flex items-center gap-2 px-2.5 text-left cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#3b82f6] rounded-lg ${
+                      isVertical ? 'flex-1 min-w-0' : ''
                     }`}
-                    style={{
-                      boxShadow: isActive
-                        ? `inset 0 -2px 0 0 ${accentHex}`
-                        : undefined,
-                    }}
                   >
                     <FolderGlyph
                       iconKey={folder.iconKey}
@@ -169,19 +176,21 @@ export function FolderBar({
                       size="sm"
                     />
                     {(!compactLabels || isVertical) && (
-                      <span className="text-xs font-medium max-w-[132px] truncate">
+                      <span className="text-xs font-medium leading-none max-w-[128px] truncate">
                         {folder.label}
                       </span>
                     )}
                   </button>
 
-                  <div
-                    className={`hidden group-hover:flex group-focus-within:flex items-center gap-0.5 bg-[#161b24] border border-white/15 rounded-md p-0.5 shadow-lg z-20 ${
-                      isVertical
-                        ? 'ml-auto shrink-0'
-                        : 'absolute -top-7 left-1/2 -translate-x-1/2'
-                    }`}
-                  >
+                  {isActive && !isVertical && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-4 h-[2px] rounded-full"
+                      style={{ backgroundColor: accentHex }}
+                    />
+                  )}
+
+                  <div className="hidden group-hover:flex group-focus-within:flex items-center gap-0.5 pr-1 shrink-0">
                     <button
                       type="button"
                       onClick={(e) => {
@@ -190,7 +199,8 @@ export function FolderBar({
                       }}
                       disabled={index === 0}
                       aria-label={`Move ${folder.label} earlier`}
-                      className="p-1 rounded text-[#94a3b8] hover:text-[#f1f5f9] disabled:opacity-30 cursor-pointer"
+                      title="Move earlier"
+                      className="h-6 w-5 inline-flex items-center justify-center rounded text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.08] disabled:opacity-25 cursor-pointer"
                     >
                       <ChevronLeft className="w-3 h-3" />
                     </button>
@@ -202,7 +212,8 @@ export function FolderBar({
                       }}
                       disabled={index === folders.length - 1}
                       aria-label={`Move ${folder.label} later`}
-                      className="p-1 rounded text-[#94a3b8] hover:text-[#f1f5f9] disabled:opacity-30 cursor-pointer"
+                      title="Move later"
+                      className="h-6 w-5 inline-flex items-center justify-center rounded text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.08] disabled:opacity-25 cursor-pointer"
                     >
                       <ChevronRight className="w-3 h-3" />
                     </button>
@@ -213,7 +224,8 @@ export function FolderBar({
                         onRemoveFolder(folder.id);
                       }}
                       aria-label={`Unpin ${folder.label}`}
-                      className="p-1 rounded text-[#94a3b8] hover:text-[#fca5a5] cursor-pointer"
+                      title="Unpin folder"
+                      className="h-6 w-5 inline-flex items-center justify-center rounded text-[#94a3b8] hover:text-[#fca5a5] hover:bg-[#dc2626]/15 cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -227,17 +239,17 @@ export function FolderBar({
         <div
           className={`flex items-center gap-1.5 shrink-0 ${
             isVertical
-              ? 'flex-col items-stretch pt-2 border-t border-white/10'
-              : 'pl-2.5 border-l border-white/10'
+              ? 'flex-col items-stretch pt-2 border-t border-white/[0.08]'
+              : 'pl-2.5 border-l border-white/[0.08]'
           }`}
         >
-          <div className="flex items-center justify-between gap-0.5 bg-[#0e121a] border border-white/10 rounded-lg p-0.5">
+          <div className="h-8 flex items-center justify-between gap-0.5 bg-[#0e121a] border border-white/10 rounded-lg p-0.5">
             <button
               type="button"
               onClick={() => onChangeEdge('top')}
               title="Dock bar at top"
               aria-label="Dock bar at top"
-              className={`p-1.5 rounded-md cursor-pointer transition-colors ${
+              className={`h-7 w-7 inline-flex items-center justify-center rounded-md cursor-pointer transition-colors ${
                 edge === 'top'
                   ? 'bg-[#252e3d] text-[#f1f5f9]'
                   : 'text-[#64748b] hover:text-[#cbd5e1]'
@@ -250,7 +262,7 @@ export function FolderBar({
               onClick={() => onChangeEdge('bottom')}
               title="Dock bar at bottom"
               aria-label="Dock bar at bottom"
-              className={`p-1.5 rounded-md cursor-pointer transition-colors ${
+              className={`h-7 w-7 inline-flex items-center justify-center rounded-md cursor-pointer transition-colors ${
                 edge === 'bottom'
                   ? 'bg-[#252e3d] text-[#f1f5f9]'
                   : 'text-[#64748b] hover:text-[#cbd5e1]'
@@ -263,7 +275,7 @@ export function FolderBar({
               onClick={() => onChangeEdge('left')}
               title="Dock bar on left edge"
               aria-label="Dock bar on left edge"
-              className={`p-1.5 rounded-md cursor-pointer transition-colors ${
+              className={`h-7 w-7 inline-flex items-center justify-center rounded-md cursor-pointer transition-colors ${
                 edge === 'left'
                   ? 'bg-[#252e3d] text-[#f1f5f9]'
                   : 'text-[#64748b] hover:text-[#cbd5e1]'
@@ -292,6 +304,18 @@ export function FolderBar({
             <Plus className="w-3.5 h-3.5" />
             Add
           </ActionButton>
+
+          {!isVertical && (
+            <button
+              type="button"
+              onClick={onHideToTray}
+              title="Hide dock to system tray"
+              aria-label="Hide dock to system tray"
+              className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-[#94a3b8] hover:text-[#f1f5f9] hover:bg-white/[0.06] cursor-pointer"
+            >
+              <Minus className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </div>
     </div>

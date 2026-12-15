@@ -1,3 +1,6 @@
 pub mod reusable;
 
-pub use reusable::{action_button, icon_badge_button, search_input};
+pub use reusable::{
+    action_button, dock_folder_tile, drag_grip_handle, explorer_row, search_input, symbol_button,
+    SymbolIcon,
+};
