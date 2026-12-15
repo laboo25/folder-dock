@@ -1,37 +1,41 @@
-use egui::{Color32, Margin, Rounding, Stroke, Visuals};
+use egui::{Color32, Frame, Margin, Rounding, Stroke, Visuals};
 
-/// Global styling tokens for FolderDock native UI.
-/// Keeps all surface, text, border, and accent colors in a single place.
+/// Global styling tokens for FolderDock native headless dock UI.
 pub struct ThemeTokens;
 
 impl ThemeTokens {
-    pub const CANVAS_BG: Color32 = Color32::from_rgb(14, 17, 23);
-    pub const SURFACE_PRIMARY: Color32 = Color32::from_rgb(22, 27, 34);
-    pub const SURFACE_ELEVATED: Color32 = Color32::from_rgb(30, 36, 46);
-    pub const SURFACE_HOVER: Color32 = Color32::from_rgb(39, 47, 59);
-    pub const BORDER_HAIRLINE: Color32 = Color32::from_rgb(48, 56, 69);
+    pub const SURFACE_DOCK: Color32 = Color32::from_rgba_unmultiplied(20, 25, 35, 242);
+    pub const SURFACE_PRIMARY: Color32 = Color32::from_rgba_unmultiplied(20, 25, 35, 248);
+    pub const SURFACE_ELEVATED: Color32 = Color32::from_rgb(30, 36, 48);
+    pub const SURFACE_HOVER: Color32 = Color32::from_rgb(40, 48, 62);
+    pub const BORDER_HAIRLINE: Color32 = Color32::from_rgba_unmultiplied(255, 255, 255, 28);
 
-    pub const TEXT_PRIMARY: Color32 = Color32::from_rgb(240, 244, 248);
-    pub const TEXT_SECONDARY: Color32 = Color32::from_rgb(154, 165, 180);
-    pub const TEXT_MUTED: Color32 = Color32::from_rgb(107, 118, 134);
+    pub const TEXT_PRIMARY: Color32 = Color32::from_rgb(241, 245, 249);
+    pub const TEXT_SECONDARY: Color32 = Color32::from_rgb(148, 163, 184);
+    pub const TEXT_MUTED: Color32 = Color32::from_rgb(100, 116, 139);
 
     pub const ACCENT_COBALT: Color32 = Color32::from_rgb(59, 130, 246);
     pub const ACCENT_AMBER: Color32 = Color32::from_rgb(245, 158, 11);
     pub const ACCENT_EMERALD: Color32 = Color32::from_rgb(22, 163, 74);
     pub const ACCENT_CRIMSON: Color32 = Color32::from_rgb(220, 38, 38);
 
-    pub const RADIUS_POPUP: f32 = 12.0;
+    pub const RADIUS_DOCK: f32 = 14.0;
     pub const RADIUS_BUTTON: f32 = 8.0;
-    pub const BAR_HEIGHT: f32 = 54.0;
-    pub const POPUP_WIDTH: f32 = 480.0;
-    pub const POPUP_HEIGHT: f32 = 420.0;
+
+    pub const DOCK_WIDTH: f32 = 880.0;
+    pub const DOCK_HEIGHT: f32 = 54.0;
+    pub const DOCK_LEFT_WIDTH: f32 = 216.0;
+    pub const DOCK_LEFT_HEIGHT: f32 = 460.0;
+    pub const EXPLORER_HEIGHT: f32 = 420.0;
+    pub const EXPLORER_LEFT_WIDTH: f32 = 560.0;
+    pub const DOCK_GAP: f32 = 8.0;
 
     pub fn apply_global_style(ctx: &egui::Context) {
         let mut visuals = Visuals::dark();
-        visuals.panel_fill = Self::CANVAS_BG;
+        visuals.panel_fill = Color32::TRANSPARENT;
         visuals.window_fill = Self::SURFACE_PRIMARY;
         visuals.window_stroke = Stroke::new(1.0, Self::BORDER_HAIRLINE);
-        visuals.window_rounding = Rounding::same(Self::RADIUS_POPUP);
+        visuals.window_rounding = Rounding::same(Self::RADIUS_DOCK);
 
         visuals.widgets.noninteractive.bg_fill = Self::SURFACE_PRIMARY;
         visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, Self::TEXT_SECONDARY);
@@ -52,8 +56,24 @@ impl ThemeTokens {
         let mut style = (*ctx.style()).clone();
         style.visuals = visuals;
         style.spacing.item_spacing = egui::vec2(8.0, 6.0);
-        style.spacing.window_margin = Margin::same(12.0);
+        style.spacing.window_margin = Margin::same(10.0);
         ctx.set_style(style);
+    }
+
+    pub fn dock_frame() -> Frame {
+        Frame::none()
+            .fill(Self::SURFACE_DOCK)
+            .stroke(Stroke::new(1.0, Self::BORDER_HAIRLINE))
+            .rounding(Rounding::same(Self::RADIUS_DOCK))
+            .inner_margin(Margin::symmetric(12.0, 8.0))
+    }
+
+    pub fn explorer_frame() -> Frame {
+        Frame::none()
+            .fill(Self::SURFACE_PRIMARY)
+            .stroke(Stroke::new(1.0, Self::BORDER_HAIRLINE))
+            .rounding(Rounding::same(Self::RADIUS_DOCK))
+            .inner_margin(Margin::same(12.0))
     }
 
     pub fn parse_accent(hex: &str) -> Color32 {

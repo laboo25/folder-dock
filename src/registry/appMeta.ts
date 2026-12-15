@@ -1,6 +1,6 @@
 export const APP_META = {
   name: 'FolderDock',
-  version: '0.1.3',
+  version: '0.1.5',
   stage: 'Alpha',
   versionScheme: 'major-update.new-feature.fix-bug',
   rustCratePath: 'folderdock/',
@@ -18,42 +18,32 @@ export const RUST_MODULE_REGISTRY: RustModuleSpec[] = [
   {
     path: 'folderdock/Cargo.toml',
     role: 'Manifest & Version',
-    description: 'Defines v0.1.0 and 100% free open-source crates (eframe, egui, rfd, serde, dirs, open).',
+    description: 'Defines v0.1.5 and 100% free open-source crates (eframe, egui, rfd, serde, dirs, open).',
   },
   {
-    path: 'folderdock/src/version.rs',
-    role: 'Version Registry',
-    description: 'Single-source version constants synced directly from Cargo.toml.',
+    path: 'folderdock/src/main.rs',
+    role: 'Headless Dock Host',
+    description: 'Launches a borderless, transparent, always-on-top system dock that expands only when a folder popup opens.',
   },
   {
     path: 'folderdock/src/theme.rs',
     role: 'Global Styling',
-    description: 'Centralized ThemeTokens for dark slate surfaces, hairline borders, and accent colors.',
+    description: 'Centralized ThemeTokens for transparent dock/popup frames, hairline borders, and accent colors.',
   },
   {
     path: 'folderdock/src/registry/folder_registry.rs',
     role: 'Folder Registry',
-    description: 'Persists pinned working folders and bar edge config to ~/.config/folderdock/registry.json.',
+    description: 'Persists pinned working folders to local portable data beside the exe or OS config directory.',
   },
   {
     path: 'folderdock/src/bar/dock_bar.rs',
-    role: 'Productivity Bar',
-    description: 'Renders pinned working folders, native folder picker trigger, and reorder context menu.',
-  },
-  {
-    path: 'folderdock/src/explorer/fs_scanner.rs',
-    role: 'Filesystem Scanner',
-    description: 'Reads local directories with directory-first sorting, filtering, and size formatting.',
+    role: 'Floating Dock Bar',
+    description: 'Draggable headless dock bar with pinned folders, native folder picker, edge selector, and quit control.',
   },
   {
     path: 'folderdock/src/explorer/popup_window.rs',
-    role: 'Relative Explorer Popup',
-    description: 'Positions our built-in explorer relative to the clicked folder rect with history & file preview.',
-  },
-  {
-    path: 'folderdock/src/components/reusable.rs',
-    role: 'Reusable Widgets',
-    description: 'Shared action_button, icon_badge_button, and search_input widgets.',
+    role: 'Inline Dock Explorer',
+    description: 'Built-in explorer matching the exact dock width/height with directory traversal and file preview.',
   },
 ];
 
@@ -86,7 +76,7 @@ export const ALPHA_PHASES: AlphaPhaseItem[] = [
   {
     id: 'phase-4',
     title: '04. Automated GitHub Release Pipeline',
-    summary: `Cross-platform Rust release builds (Portable EXE, Setup EXE, Linux/macOS archives) auto-published to GitHub Releases as v${'0.1.3'}.`,
+    summary: `Windows-only single-job Rust release build (Portable EXE, Portable ZIP, Setup EXE) auto-published to GitHub Releases as v${'0.1.5'}.`,
     completed: true,
   },
 ];
@@ -106,15 +96,5 @@ export const RELEASE_ARTIFACTS = [
     platform: 'Windows Setup Installer (x86_64)',
     filename: `FolderDock-v${APP_META.version}-windows-x86_64-setup.exe`,
     toolchain: 'Inno Setup 6 (User PATH + Shortcuts)',
-  },
-  {
-    platform: 'Linux (x86_64)',
-    filename: `FolderDock-v${APP_META.version}-linux-x86_64.tar.gz`,
-    toolchain: 'eframe + gtk3',
-  },
-  {
-    platform: 'macOS (Universal)',
-    filename: `FolderDock-v${APP_META.version}-macos-x86_64.tar.gz`,
-    toolchain: 'eframe + cocoa',
   },
 ];

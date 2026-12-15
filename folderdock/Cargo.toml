@@ -1,6 +1,6 @@
 [package]
 name = "folderdock"
-version = "0.1.3"
+version = "0.1.5"
 edition = "2021"
 authors = ["FolderDock Contributors"]
 description = "Lightweight open-source Rust desktop productivity bar with relative popup file explorer"
