@@ -1,5 +1,5 @@
 use crate::components::{
-    action_button, dock_folder_tile, drag_grip_handle, symbol_button, SymbolIcon,
+    action_icon_button, dock_folder_tile, drag_grip_handle, symbol_button, SymbolIcon,
 };
 use crate::explorer::RelativeExplorer;
 use crate::registry::{BarEdge, FolderRegistry, WorkingFolder};
@@ -22,10 +22,10 @@ impl DockBar {
     pub fn compute_dock_width(folders: &[WorkingFolder], explorer_open: bool) -> f32 {
         let tiles_width: f32 = folders
             .iter()
-            .map(|f| (f.label.chars().count() as f32 * 7.2 + 48.0).clamp(84.0, 176.0))
+            .map(|f| (f.label.chars().count() as f32 * 7.2 + 50.0).clamp(88.0, 178.0))
             .sum();
         let gaps = (folders.len().saturating_sub(1) as f32) * 6.0;
-        let controls_and_padding = 252.0;
+        let controls_and_padding = 286.0;
         let base = (tiles_width + gaps + controls_and_padding)
             .clamp(ThemeTokens::DOCK_MIN_WIDTH, ThemeTokens::DOCK_MAX_WIDTH);
 
@@ -100,6 +100,14 @@ impl DockBar {
         }
     }
 
+    fn edge_icon(edge: &BarEdge) -> SymbolIcon {
+        match edge {
+            BarEdge::Top => SymbolIcon::DockTop,
+            BarEdge::Bottom => SymbolIcon::DockBottom,
+            BarEdge::Left => SymbolIcon::DockLeft,
+        }
+    }
+
     fn render_horizontal_contents(
         &mut self,
         ui: &mut egui::Ui,
@@ -111,7 +119,7 @@ impl DockBar {
     ) {
         ui.horizontal_centered(|ui| {
             ui.set_height(34.0);
-            let grip = drag_grip_handle(ui);
+            let grip = drag_grip_handle(ui).on_hover_text("Drag dock bar");
             if grip.dragged() {
                 ctx.send_viewport_cmd(ViewportCommand::StartDrag);
             }
@@ -119,19 +127,27 @@ impl DockBar {
             let folders = registry.folders().to_vec();
             let mut remove_id: Option<String> = None;
 
-            let max_scroll_w = (dock_width - 252.0).max(100.0);
+            let max_scroll_w = (dock_width - 286.0).max(110.0);
             ScrollArea::horizontal()
                 .max_width(max_scroll_w)
                 .max_height(34.0)
                 .show(ui, |ui| {
                     ui.horizontal_centered(|ui| {
                         ui.set_height(34.0);
+                        if folders.is_empty() {
+                            ui.label(
+                                RichText::new("Add a folder to start")
+                                    .color(ThemeTokens::TEXT_MUTED)
+                                    .size(12.0),
+                            );
+                        }
                         for folder in folders {
                             let accent = ThemeTokens::parse_accent(&folder.accent);
                             let active =
                                 explorer.active_folder_id.as_deref() == Some(&folder.id);
                             let resp =
-                                dock_folder_tile(ui, &folder.label, accent, active, false);
+                                dock_folder_tile(ui, &folder.label, accent, active, false)
+                                    .on_hover_text(folder.path.to_string_lossy().to_string());
 
                             if resp.clicked() {
                                 explorer.toggle_for_folder(&folder);
@@ -190,7 +206,10 @@ impl DockBar {
                     *hide_requested = true;
                 }
 
-                if action_button(ui, "+ Add", true).clicked() {
+                if action_icon_button(ui, SymbolIcon::Plus, "Add", true)
+                    .on_hover_text("Pin a working folder")
+                    .clicked()
+                {
                     if let Some(picked) = rfd::FileDialog::new().pick_folder() {
                         let added = registry.add_folder(picked, None, &self.pending_accent);
                         explorer.toggle_for_folder(&added);
@@ -198,9 +217,14 @@ impl DockBar {
                 }
 
                 let current_edge = registry.edge().clone();
-                if action_button(ui, Self::edge_label(&current_edge), false)
-                    .on_hover_text("Switch dock edge (Top / Bottom / Left)")
-                    .clicked()
+                if action_icon_button(
+                    ui,
+                    Self::edge_icon(&current_edge),
+                    Self::edge_label(&current_edge),
+                    false,
+                )
+                .on_hover_text("Switch dock edge (Top / Bottom / Left)")
+                .clicked()
                 {
                     registry.set_edge(Self::cycle_edge(&current_edge));
                 }
@@ -228,7 +252,7 @@ impl DockBar {
         ui.vertical(|ui| {
             ui.horizontal(|ui| {
                 ui.set_height(34.0);
-                let grip = drag_grip_handle(ui);
+                let grip = drag_grip_handle(ui).on_hover_text("Drag dock bar");
                 if grip.dragged() {
                     ctx.send_viewport_cmd(ViewportCommand::StartDrag);
                 }
@@ -249,12 +273,21 @@ impl DockBar {
             let mut remove_id: Option<String> = None;
 
             ScrollArea::vertical()
-                .max_height(ThemeTokens::DOCK_LEFT_HEIGHT - 108.0)
+                .max_height(ThemeTokens::DOCK_LEFT_HEIGHT - 110.0)
                 .show(ui, |ui| {
+                    if folders.is_empty() {
+                        ui.add_space(12.0);
+                        ui.label(
+                            RichText::new("Add a folder to start")
+                                .color(ThemeTokens::TEXT_MUTED)
+                                .size(12.0),
+                        );
+                    }
                     for folder in folders {
                         let accent = ThemeTokens::parse_accent(&folder.accent);
                         let active = explorer.active_folder_id.as_deref() == Some(&folder.id);
-                        let resp = dock_folder_tile(ui, &folder.label, accent, active, true);
+                        let resp = dock_folder_tile(ui, &folder.label, accent, active, true)
+                            .on_hover_text(folder.path.to_string_lossy().to_string());
 
                         if resp.clicked() {
                             explorer.toggle_for_folder(&folder);
@@ -301,7 +334,10 @@ impl DockBar {
             ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
                 ui.horizontal_centered(|ui| {
                     ui.set_height(34.0);
-                    if action_button(ui, "+ Add", true).clicked() {
+                    if action_icon_button(ui, SymbolIcon::Plus, "Add", true)
+                        .on_hover_text("Pin a working folder")
+                        .clicked()
+                    {
                         if let Some(picked) = rfd::FileDialog::new().pick_folder() {
                             let added = registry.add_folder(picked, None, &self.pending_accent);
                             explorer.toggle_for_folder(&added);
@@ -309,9 +345,14 @@ impl DockBar {
                     }
 
                     let current_edge = registry.edge().clone();
-                    if action_button(ui, Self::edge_label(&current_edge), false)
-                        .on_hover_text("Switch dock edge (Top / Bottom / Left)")
-                        .clicked()
+                    if action_icon_button(
+                        ui,
+                        Self::edge_icon(&current_edge),
+                        Self::edge_label(&current_edge),
+                        false,
+                    )
+                    .on_hover_text("Switch dock edge (Top / Bottom / Left)")
+                    .clicked()
                     {
                         registry.set_edge(Self::cycle_edge(&current_edge));
                     }

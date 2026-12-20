@@ -2,7 +2,7 @@
 ; Paths default relative to folderdock/installer/ and can be overridden via ISCC /D flags.
 
 #ifndef AppVersion
-  #define AppVersion "0.1.10"
+  #define AppVersion "0.1.12"
 #endif
 
 #ifndef SourceExe

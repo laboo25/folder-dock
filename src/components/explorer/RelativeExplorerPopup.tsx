@@ -7,14 +7,19 @@ import {
   Eye,
   EyeOff,
   FileCode2,
+  FileCog,
+  FileImage,
+  FileJson,
   FilePlus2,
   FileText,
   Folder,
+  FolderOpen,
   FolderPlus,
   LayoutGrid,
   List,
   Pencil,
   Pin,
+  RotateCw,
   Terminal,
   Trash2,
   X,
@@ -51,6 +56,32 @@ interface RelativeExplorerPopupProps {
   onDeleteNode: (targetPath: string) => void;
 }
 
+function renderEntryIcon(entry: VirtualFsNode, accentHex: string, sizeClass = 'w-4 h-4') {
+  if (entry.type === 'folder') {
+    return (
+      <Folder
+        className={`${sizeClass} shrink-0`}
+        style={{ color: accentHex, fill: `${accentHex}26` }}
+        strokeWidth={1.8}
+      />
+    );
+  }
+  const ext = (entry.extension ?? entry.name.split('.').pop() ?? '').toLowerCase();
+  if (['json', 'lock'].includes(ext)) {
+    return <FileJson className={`${sizeClass} text-[#fbbf24] shrink-0`} strokeWidth={1.75} />;
+  }
+  if (['toml', 'yaml', 'yml', 'env', 'ini', 'iss'].includes(ext)) {
+    return <FileCog className={`${sizeClass} text-[#a5b4fc] shrink-0`} strokeWidth={1.75} />;
+  }
+  if (['png', 'jpg', 'jpeg', 'svg', 'ico', 'webp'].includes(ext)) {
+    return <FileImage className={`${sizeClass} text-[#6ee7b7] shrink-0`} strokeWidth={1.75} />;
+  }
+  if (['rs', 'ts', 'tsx', 'js', 'jsx', 'css', 'html', 'py', 'go', 'sh'].includes(ext)) {
+    return <FileCode2 className={`${sizeClass} text-[#7dd3fc] shrink-0`} strokeWidth={1.75} />;
+  }
+  return <FileText className={`${sizeClass} text-[#9fb0c6] shrink-0`} strokeWidth={1.75} />;
+}
+
 export function RelativeExplorerPopup({
   folder,
   barBox,
@@ -74,6 +105,7 @@ export function RelativeExplorerPopup({
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [selectedFile, setSelectedFile] = useState<VirtualFsNode | null>(null);
   const [copiedPath, setCopiedPath] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -211,6 +243,12 @@ export function RelativeExplorerPopup({
     setTimeout(() => setStatusNotice((curr) => (curr === msg ? null : curr)), 1800);
   };
 
+  const handleRefresh = () => {
+    setRefreshing(true);
+    showTempNotice('Refreshed');
+    setTimeout(() => setRefreshing(false), 380);
+  };
+
   const handleCopyPath = async () => {
     try {
       await navigator.clipboard.writeText(currentPath);
@@ -229,7 +267,7 @@ export function RelativeExplorerPopup({
     } catch {
       // Ignore clipboard failures
     }
-    showTempNotice('Terminal command ready');
+    showTempNotice('Terminal command copied');
   };
 
   const isCurrentPinned = pinnedPaths.includes(currentPath);
@@ -279,7 +317,7 @@ export function RelativeExplorerPopup({
       role="region"
       aria-label={`Explorer for ${folder.label}`}
     >
-      {/* Row 1: Navigation arrows, breadcrumbs, and folder/file actions */}
+      {/* Row 1: Navigation arrows, breadcrumbs, and modern utility icon controls */}
       <div className="h-11 flex items-center justify-between gap-2 px-3 border-b border-white/[0.08] shrink-0">
         <div className="flex items-center gap-1 min-w-0 flex-1">
           <button
@@ -287,30 +325,30 @@ export function RelativeExplorerPopup({
             onClick={goBack}
             disabled={historyBack.length === 0}
             aria-label="Back"
-            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07] disabled:opacity-25 cursor-pointer shrink-0"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#9fb0c6] hover:text-[#f8fafc] hover:bg-white/[0.08] disabled:opacity-25 cursor-pointer shrink-0 transition-colors"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.9} />
           </button>
           <button
             type="button"
             onClick={goForward}
             disabled={historyForward.length === 0}
             aria-label="Forward"
-            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07] disabled:opacity-25 cursor-pointer shrink-0"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#9fb0c6] hover:text-[#f8fafc] hover:bg-white/[0.08] disabled:opacity-25 cursor-pointer shrink-0 transition-colors"
           >
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.9} />
           </button>
           <button
             type="button"
             onClick={goUp}
             disabled={!canGoUp}
             aria-label="Up"
-            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07] disabled:opacity-25 cursor-pointer shrink-0"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#9fb0c6] hover:text-[#f8fafc] hover:bg-white/[0.08] disabled:opacity-25 cursor-pointer shrink-0 transition-colors"
           >
-            <ArrowUp className="w-3.5 h-3.5" />
+            <ArrowUp className="w-3.5 h-3.5" strokeWidth={1.9} />
           </button>
 
-          <span className="w-px h-4 bg-white/[0.08] mx-1 shrink-0" aria-hidden="true" />
+          <span className="w-px h-4 bg-white/[0.09] mx-1 shrink-0" aria-hidden="true" />
 
           <nav
             aria-label="Breadcrumbs"
@@ -321,7 +359,7 @@ export function RelativeExplorerPopup({
               return (
                 <div key={crumb.path} className="flex items-center gap-1 shrink-0">
                   {idx > 0 && (
-                    <span className="text-[#475569] text-xs" aria-hidden="true">
+                    <span className="text-[#4e5d75] text-xs" aria-hidden="true">
                       /
                     </span>
                   )}
@@ -331,11 +369,15 @@ export function RelativeExplorerPopup({
                     className={`h-7 px-2 rounded-md text-xs cursor-pointer whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
                       isLast
                         ? 'text-[#f8fafc] font-semibold bg-white/[0.06]'
-                        : 'text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.04]'
+                        : 'text-[#9fb0c6] hover:text-[#f8fafc] hover:bg-white/[0.04]'
                     }`}
                   >
                     {idx === 0 && (
-                      <Folder className="w-3.5 h-3.5 shrink-0" style={{ color: accentHex }} />
+                      <Folder
+                        className="w-3.5 h-3.5 shrink-0"
+                        style={{ color: accentHex, fill: `${accentHex}26` }}
+                        strokeWidth={1.8}
+                      />
                     )}
                     <span>{crumb.label}</span>
                   </button>
@@ -345,7 +387,7 @@ export function RelativeExplorerPopup({
           </nav>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0 pl-2 border-l border-white/[0.08]">
+        <div className="flex items-center gap-0.5 shrink-0 pl-2 border-l border-white/[0.08]">
           <button
             type="button"
             onClick={() => {
@@ -354,9 +396,9 @@ export function RelativeExplorerPopup({
             }}
             title="New folder"
             aria-label="New folder"
-            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07] cursor-pointer"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#9fb0c6] hover:text-[#f8fafc] hover:bg-white/[0.08] cursor-pointer transition-colors"
           >
-            <FolderPlus className="w-3.5 h-3.5" />
+            <FolderPlus className="w-3.5 h-3.5" strokeWidth={1.8} />
           </button>
 
           <button
@@ -367,9 +409,9 @@ export function RelativeExplorerPopup({
             }}
             title="New file"
             aria-label="New file"
-            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07] cursor-pointer"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#9fb0c6] hover:text-[#f8fafc] hover:bg-white/[0.08] cursor-pointer transition-colors"
           >
-            <FilePlus2 className="w-3.5 h-3.5" />
+            <FilePlus2 className="w-3.5 h-3.5" strokeWidth={1.8} />
           </button>
 
           <button
@@ -378,23 +420,23 @@ export function RelativeExplorerPopup({
             disabled={isCurrentPinned}
             title={isCurrentPinned ? 'Already pinned to dock' : 'Pin this folder to dock'}
             aria-label="Pin current folder to dock"
-            className={`h-7 w-7 inline-flex items-center justify-center rounded-md cursor-pointer ${
+            className={`h-7 w-7 inline-flex items-center justify-center rounded-md transition-colors ${
               isCurrentPinned
-                ? 'text-[#3b82f6] bg-white/[0.06] cursor-default'
-                : 'text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07]'
+                ? 'text-[#60a5fa] bg-[#3b82f6]/15 cursor-default'
+                : 'text-[#9fb0c6] hover:text-[#f8fafc] hover:bg-white/[0.08] cursor-pointer'
             }`}
           >
-            <Pin className="w-3.5 h-3.5" />
+            <Pin className="w-3.5 h-3.5" strokeWidth={1.8} />
           </button>
 
           <button
             type="button"
             onClick={handleOpenTerminal}
-            title="Open terminal here"
+            title="Copy terminal cd command"
             aria-label="Open terminal here"
-            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07] cursor-pointer"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#9fb0c6] hover:text-[#f8fafc] hover:bg-white/[0.08] cursor-pointer transition-colors"
           >
-            <Terminal className="w-3.5 h-3.5" />
+            <Terminal className="w-3.5 h-3.5" strokeWidth={1.8} />
           </button>
 
           <button
@@ -402,44 +444,61 @@ export function RelativeExplorerPopup({
             onClick={handleCopyPath}
             title="Copy path"
             aria-label="Copy path"
-            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07] cursor-pointer"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#9fb0c6] hover:text-[#f8fafc] hover:bg-white/[0.08] cursor-pointer transition-colors"
           >
             {copiedPath ? (
-              <Check className="w-3.5 h-3.5 text-[#16a34a]" />
+              <Check className="w-3.5 h-3.5 text-[#22c55e]" strokeWidth={2.2} />
             ) : (
-              <Copy className="w-3.5 h-3.5" />
+              <Copy className="w-3.5 h-3.5" strokeWidth={1.8} />
             )}
           </button>
 
           <button
             type="button"
-            onClick={onClose}
-            title="Close explorer"
-            aria-label="Close explorer"
-            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07] cursor-pointer"
+            onClick={handleRefresh}
+            title="Refresh folder"
+            aria-label="Refresh folder"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#9fb0c6] hover:text-[#f8fafc] hover:bg-white/[0.08] cursor-pointer transition-colors"
           >
-            <X className="w-3.5 h-3.5" />
+            <RotateCw
+              className={`w-3.5 h-3.5 transition-transform duration-300 ${refreshing ? 'rotate-180' : ''}`}
+              strokeWidth={1.8}
+            />
+          </button>
+
+          <span className="w-px h-4 bg-white/[0.08] mx-1 shrink-0" aria-hidden="true" />
+
+          <button
+            type="button"
+            onClick={onClose}
+            title="Close explorer (Esc)"
+            aria-label="Close explorer"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#9fb0c6] hover:text-[#f8fafc] hover:bg-white/[0.08] cursor-pointer transition-colors"
+          >
+            <X className="w-3.5 h-3.5" strokeWidth={1.9} />
           </button>
         </div>
       </div>
 
-      {/* Row 2: Filter search, hidden toggle, count/notice, sort, and view mode */}
-      <div className="h-10 flex items-center justify-between gap-2 px-3 bg-white/[0.02] border-b border-white/[0.06] shrink-0">
+      {/* Row 2: Filter search, status/count, hidden toggle, sort, and view switcher */}
+      <div className="h-10 flex items-center justify-between gap-2 px-3 bg-white/[0.015] border-b border-white/[0.06] shrink-0">
         <SearchField
           inputRef={searchInputRef}
           value={query}
           onChange={setQuery}
-          placeholder="Filter current folder... (Ctrl+F)"
+          placeholder="Filter current folder..."
+          shortcutHint="Ctrl+F"
           className="flex-1 max-w-xs h-7"
         />
 
         <div className="flex items-center gap-2 shrink-0">
           {statusNotice ? (
-            <span className="text-[11px] font-medium text-[#60a5fa] whitespace-nowrap">
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#60a5fa] whitespace-nowrap">
+              <Check className="w-3 h-3 text-[#22c55e]" strokeWidth={2.2} />
               {statusNotice}
             </span>
           ) : (
-            <span className="font-mono-tabular text-[11px] text-[#64748b] whitespace-nowrap hidden sm:inline">
+            <span className="font-mono-tabular text-[11px] text-[#6c7d96] whitespace-nowrap hidden sm:inline">
               {visibleEntries.length} {visibleEntries.length === 1 ? 'item' : 'items'}
             </span>
           )}
@@ -451,48 +510,52 @@ export function RelativeExplorerPopup({
             aria-label="Toggle hidden files"
             className={`h-7 w-7 inline-flex items-center justify-center rounded-md border cursor-pointer transition-colors ${
               showHidden
-                ? 'bg-[#252e3d] border-[#3b82f6]/50 text-[#f8fafc]'
-                : 'bg-[#0f141d] border-white/10 text-[#64748b] hover:text-[#cbd5e1]'
+                ? 'bg-[#3b82f6]/15 border-[#3b82f6]/45 text-[#93c5fd]'
+                : 'bg-[#0c1018] border-white/10 text-[#6c7d96] hover:text-[#cbd5e1]'
             }`}
           >
-            {showHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+            {showHidden ? (
+              <Eye className="w-3.5 h-3.5" strokeWidth={1.8} />
+            ) : (
+              <EyeOff className="w-3.5 h-3.5" strokeWidth={1.8} />
+            )}
           </button>
 
           <select
             aria-label="Sort"
             value={sortField}
             onChange={(e) => setSortField(e.target.value as SortField)}
-            className="h-7 bg-[#0f141d] border border-white/10 rounded-md px-2 text-xs text-[#cbd5e1] focus:outline-none focus:border-[#3b82f6] cursor-pointer"
+            className="h-7 bg-[#0c1018] border border-white/10 rounded-md px-2 text-xs text-[#cbd5e1] focus:outline-none focus:border-[#3b82f6] cursor-pointer"
           >
             <option value="name">Sort: Name</option>
             <option value="size">Sort: Size</option>
             <option value="modified">Sort: Modified</option>
           </select>
 
-          <div className="h-7 flex items-center bg-[#0f141d] border border-white/10 rounded-md p-0.5">
+          <div className="h-7 flex items-center bg-[#0c1018] border border-white/10 rounded-md p-0.5">
             <button
               type="button"
               onClick={() => setViewMode('list')}
               aria-label="List view"
-              className={`h-6 w-6 inline-flex items-center justify-center rounded cursor-pointer ${
+              className={`h-6 w-6 inline-flex items-center justify-center rounded cursor-pointer transition-colors ${
                 viewMode === 'list'
-                  ? 'bg-[#252e3d] text-[#f8fafc]'
-                  : 'text-[#64748b] hover:text-[#cbd5e1]'
+                  ? 'bg-[#273142] text-[#f8fafc]'
+                  : 'text-[#6c7d96] hover:text-[#cbd5e1]'
               }`}
             >
-              <List className="w-3.5 h-3.5" />
+              <List className="w-3.5 h-3.5" strokeWidth={1.8} />
             </button>
             <button
               type="button"
               onClick={() => setViewMode('grid')}
               aria-label="Grid view"
-              className={`h-6 w-6 inline-flex items-center justify-center rounded cursor-pointer ${
+              className={`h-6 w-6 inline-flex items-center justify-center rounded cursor-pointer transition-colors ${
                 viewMode === 'grid'
-                  ? 'bg-[#252e3d] text-[#f8fafc]'
-                  : 'text-[#64748b] hover:text-[#cbd5e1]'
+                  ? 'bg-[#273142] text-[#f8fafc]'
+                  : 'text-[#6c7d96] hover:text-[#cbd5e1]'
               }`}
             >
-              <LayoutGrid className="w-3.5 h-3.5" />
+              <LayoutGrid className="w-3.5 h-3.5" strokeWidth={1.8} />
             </button>
           </div>
         </div>
@@ -500,7 +563,12 @@ export function RelativeExplorerPopup({
 
       {/* Inline Create Row */}
       {creatingMode && (
-        <div className="flex items-center gap-2 px-3 py-2 bg-[#0e121a] border-b border-white/[0.08] shrink-0">
+        <div className="flex items-center gap-2 px-3 py-2 bg-[#0e131b] border-b border-white/[0.08] shrink-0">
+          {creatingMode === 'folder' ? (
+            <FolderPlus className="w-4 h-4 text-[#60a5fa] shrink-0" strokeWidth={1.8} />
+          ) : (
+            <FilePlus2 className="w-4 h-4 text-[#60a5fa] shrink-0" strokeWidth={1.8} />
+          )}
           <input
             type="text"
             autoFocus
@@ -512,7 +580,7 @@ export function RelativeExplorerPopup({
             placeholder={
               creatingMode === 'folder' ? 'New folder name...' : 'New file name...'
             }
-            className="flex-1 h-8 bg-[#141923] border border-white/15 rounded-lg px-2.5 text-xs text-[#f8fafc] placeholder:text-[#64748b] focus:outline-none focus:border-[#3b82f6]"
+            className="flex-1 h-8 bg-[#151b26] border border-white/15 rounded-lg px-2.5 text-xs text-[#f8fafc] placeholder:text-[#6c7d96] focus:outline-none focus:border-[#3b82f6]"
           />
           <ActionButton variant="primary" size="sm" onClick={submitCreate}>
             Create
@@ -531,8 +599,8 @@ export function RelativeExplorerPopup({
       <div className="flex-1 flex min-h-0 overflow-hidden">
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
           {viewMode === 'list' && visibleEntries.length > 0 && (
-            <div className="h-7 flex items-center justify-between gap-2 px-5 border-b border-white/[0.05] text-[11px] font-medium text-[#64748b] shrink-0">
-              <span>Name</span>
+            <div className="h-7 flex items-center justify-between gap-2 px-5 border-b border-white/[0.05] text-[11px] font-medium text-[#6c7d96] shrink-0">
+              <span className="pl-[26px]">Name</span>
               <div className="flex items-center gap-3 shrink-0">
                 <span className="w-16 text-right">Size</span>
                 <span className="w-24 text-right hidden sm:inline">Modified</span>
@@ -542,8 +610,24 @@ export function RelativeExplorerPopup({
 
           <div className="flex-1 overflow-y-auto explorer-scroll p-2">
             {visibleEntries.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-[#64748b]">
-                {query ? 'No matching items found.' : 'This folder is empty.'}
+              <div className="h-full flex flex-col items-center justify-center gap-2.5 text-center p-6">
+                <FolderOpen className="w-8 h-8 text-[#475569]" strokeWidth={1.5} />
+                <p className="text-xs text-[#6c7d96]">
+                  {query ? 'No matching items found.' : 'This folder is empty.'}
+                </p>
+                {!query && (
+                  <ActionButton
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setCreatingMode('folder');
+                      setNewName('');
+                    }}
+                  >
+                    <FolderPlus className="w-3.5 h-3.5" strokeWidth={1.8} />
+                    New Folder
+                  </ActionButton>
+                )}
               </div>
             ) : viewMode === 'list' ? (
               <div className="space-y-0.5">
@@ -553,24 +637,14 @@ export function RelativeExplorerPopup({
                   return (
                     <div
                       key={entry.id}
-                      className={`group h-9 flex items-center justify-between gap-2 px-3 rounded-lg transition-colors ${
-                        isSelected ? 'bg-white/[0.09]' : 'hover:bg-white/[0.045]'
+                      className={`group relative h-9 flex items-center justify-between gap-2 px-3 rounded-lg transition-colors ${
+                        isSelected
+                          ? 'bg-white/[0.09] ring-1 ring-[#3b82f6]/40'
+                          : 'hover:bg-white/[0.045]'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        {entry.type === 'folder' ? (
-                          <Folder
-                            className="w-4 h-4 shrink-0"
-                            style={{ color: accentHex }}
-                          />
-                        ) : entry.extension === 'rs' ||
-                          entry.extension === 'toml' ||
-                          entry.extension === 'json' ||
-                          entry.extension === 'css' ? (
-                          <FileCode2 className="w-4 h-4 text-[#94a3b8] shrink-0" />
-                        ) : (
-                          <FileText className="w-4 h-4 text-[#94a3b8] shrink-0" />
-                        )}
+                        {renderEntryIcon(entry, accentHex)}
 
                         {isRenaming ? (
                           <div className="flex items-center gap-1.5 flex-1">
@@ -582,7 +656,7 @@ export function RelativeExplorerPopup({
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter') submitRename();
                               }}
-                              className="flex-1 h-7 bg-[#0e121a] border border-[#3b82f6] rounded-md px-2 text-xs text-[#f8fafc] focus:outline-none"
+                              className="flex-1 h-7 bg-[#0c1018] border border-[#3b82f6] rounded-md px-2 text-xs text-[#f8fafc] focus:outline-none"
                             />
                             <ActionButton variant="primary" size="sm" onClick={submitRename}>
                               Save
@@ -605,40 +679,47 @@ export function RelativeExplorerPopup({
                         )}
                       </div>
 
-                      <div className="flex items-center gap-3 shrink-0">
-                        <div className="hidden group-hover:flex items-center gap-0.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setRenamingPath(entry.path);
-                              setRenameDraft(entry.name);
-                            }}
-                            aria-label={`Rename ${entry.name}`}
-                            className="h-6 w-6 inline-flex items-center justify-center rounded text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.08] cursor-pointer"
+                      <div className="relative flex items-center gap-3 shrink-0">
+                        {/* Floating row hover actions so tabular Size / Modified columns never shift */}
+                        {!isRenaming && (
+                          <div
+                            className="pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 absolute right-full mr-2 top-1/2 -translate-y-1/2 flex items-center gap-0.5 pl-3 pr-1 py-0.5 rounded-md bg-[#1d2431]/95 border border-white/10 shadow-sm"
                           >
-                            <Pencil className="w-3 h-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (selectedFile?.path === entry.path) {
-                                setSelectedFile(null);
-                              }
-                              onDeleteNode(entry.path);
-                            }}
-                            aria-label={`Delete ${entry.name}`}
-                            className="h-6 w-6 inline-flex items-center justify-center rounded text-[#94a3b8] hover:text-[#fca5a5] hover:bg-[#dc2626]/15 cursor-pointer"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRenamingPath(entry.path);
+                                setRenameDraft(entry.name);
+                              }}
+                              aria-label={`Rename ${entry.name}`}
+                              title="Rename"
+                              className="h-6 w-6 inline-flex items-center justify-center rounded text-[#9fb0c6] hover:text-[#f8fafc] hover:bg-white/[0.08] cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" strokeWidth={1.8} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (selectedFile?.path === entry.path) {
+                                  setSelectedFile(null);
+                                }
+                                onDeleteNode(entry.path);
+                              }}
+                              aria-label={`Delete ${entry.name}`}
+                              title="Delete"
+                              className="h-6 w-6 inline-flex items-center justify-center rounded text-[#9fb0c6] hover:text-[#fca5a5] hover:bg-[#dc2626]/20 cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" strokeWidth={1.8} />
+                            </button>
+                          </div>
+                        )}
 
-                        <span className="font-mono-tabular text-[11px] text-[#64748b] w-16 text-right">
+                        <span className="font-mono-tabular text-[11px] text-[#6c7d96] w-16 text-right">
                           {entry.type === 'folder'
                             ? `${entry.children?.length ?? 0} items`
                             : formatBytes(entry.sizeBytes)}
                         </span>
-                        <span className="font-mono-tabular text-[11px] text-[#64748b] w-24 text-right hidden sm:inline">
+                        <span className="font-mono-tabular text-[11px] text-[#6c7d96] w-24 text-right hidden sm:inline">
                           {entry.modifiedAt}
                         </span>
                       </div>
@@ -663,20 +744,16 @@ export function RelativeExplorerPopup({
                       }}
                       className={`flex flex-col items-start gap-2.5 p-3 rounded-xl border text-left cursor-pointer transition-colors ${
                         isSelected
-                          ? 'bg-white/[0.09] border-[#3b82f6]/60'
-                          : 'bg-[#0e121a]/65 border-white/[0.07] hover:bg-white/[0.05]'
+                          ? 'bg-white/[0.09] border-[#3b82f6]/55'
+                          : 'bg-[#0e131b]/70 border-white/[0.07] hover:bg-white/[0.05]'
                       }`}
                     >
-                      {entry.type === 'folder' ? (
-                        <Folder className="w-4 h-4" style={{ color: accentHex }} />
-                      ) : (
-                        <FileText className="w-4 h-4 text-[#94a3b8]" />
-                      )}
+                      {renderEntryIcon(entry, accentHex, 'w-5 h-5')}
                       <div className="w-full min-w-0">
                         <p className="text-xs font-medium text-[#f1f5f9] truncate">
                           {entry.name}
                         </p>
-                        <p className="font-mono-tabular text-[10px] text-[#64748b] mt-0.5">
+                        <p className="font-mono-tabular text-[10px] text-[#6c7d96] mt-0.5">
                           {entry.type === 'folder'
                             ? `${entry.children?.length ?? 0} items`
                             : formatBytes(entry.sizeBytes)}
@@ -692,13 +769,14 @@ export function RelativeExplorerPopup({
 
         {/* Minimal Split File Preview */}
         {selectedFile && (
-          <div className="w-64 sm:w-72 border-l border-white/[0.08] bg-[#0d1119]/90 flex flex-col shrink-0">
+          <div className="w-64 sm:w-72 border-l border-white/[0.08] bg-[#0c1018]/92 flex flex-col shrink-0">
             <div className="h-10 flex items-center justify-between gap-2 px-3 border-b border-white/[0.08] shrink-0">
               <div className="min-w-0 flex items-center gap-2">
+                {renderEntryIcon(selectedFile, accentHex, 'w-3.5 h-3.5')}
                 <span className="text-xs font-medium text-[#f1f5f9] truncate">
                   {selectedFile.name}
                 </span>
-                <span className="font-mono-tabular text-[11px] text-[#64748b] shrink-0">
+                <span className="font-mono-tabular text-[11px] text-[#6c7d96] shrink-0">
                   {formatBytes(selectedFile.sizeBytes)}
                 </span>
               </div>
@@ -706,9 +784,9 @@ export function RelativeExplorerPopup({
                 type="button"
                 onClick={() => setSelectedFile(null)}
                 aria-label="Close preview"
-                className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#64748b] hover:text-[#f1f5f9] hover:bg-white/[0.06] cursor-pointer shrink-0"
+                className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#6c7d96] hover:text-[#f1f5f9] hover:bg-white/[0.06] cursor-pointer shrink-0 transition-colors"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-3.5 h-3.5" strokeWidth={1.9} />
               </button>
             </div>
             <pre className="flex-1 p-3 font-mono-tabular text-[11px] leading-relaxed text-[#cbd5e1] overflow-auto explorer-scroll whitespace-pre-wrap break-words">

@@ -116,7 +116,8 @@ jobs:
         with:
           tag_name: v${{ steps.meta.outputs.version }}
           name: FolderDock v${{ steps.meta.outputs.version }}
-          prerelease: true
+          prerelease: false
+          make_latest: true
           generate_release_notes: true
           files: dist_out/*
         env:

@@ -14,48 +14,73 @@ export function AppIcon({ size = 20, className = '' }: AppIconProps) {
       className={`shrink-0 ${className}`}
     >
       <defs>
-        <linearGradient id="app-folder-glass" x1="28" y1="54" x2="228" y2="214" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#222B3A" stopOpacity="0.88" />
-          <stop offset="100%" stopColor="#111620" stopOpacity="0.92" />
+        <radialGradient id="app-fd-glow" cx="50%" cy="46%" r="48%">
+          <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.34" />
+          <stop offset="65%" stopColor="#2563EB" stopOpacity="0.08" />
+          <stop offset="100%" stopColor="#0F172A" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="app-fd-back" x1="30" y1="74" x2="226" y2="216" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.92" />
+          <stop offset="52%" stopColor="#2563EB" stopOpacity="0.88" />
+          <stop offset="100%" stopColor="#1D4ED8" stopOpacity="0.94" />
         </linearGradient>
-        <linearGradient id="app-bar-glass" x1="20" y1="34" x2="236" y2="82" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#1E293B" stopOpacity="0.9" />
+        <linearGradient id="app-fd-front" x1="28" y1="106" x2="228" y2="220" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#243147" stopOpacity="0.88" />
           <stop offset="100%" stopColor="#0F172A" stopOpacity="0.94" />
         </linearGradient>
-        <linearGradient id="app-cobalt" x1="38" y1="48" x2="112" y2="68" gradientUnits="userSpaceOnUse">
+        <linearGradient id="app-fd-rim" x1="28" y1="104" x2="228" y2="216" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.48" />
+          <stop offset="45%" stopColor="#93C5FD" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.08" />
+        </linearGradient>
+        <linearGradient id="app-fd-bar" x1="28" y1="30" x2="228" y2="72" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#1E293B" stopOpacity="0.94" />
+          <stop offset="100%" stopColor="#0F172A" stopOpacity="0.96" />
+        </linearGradient>
+        <linearGradient id="app-fd-tile" x1="42" y1="42" x2="100" y2="60" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#60A5FA" />
           <stop offset="100%" stopColor="#3B82F6" />
         </linearGradient>
       </defs>
 
+      <circle cx="128" cy="134" r="112" fill="url(#app-fd-glow)" />
+
       <rect
-        x="20"
-        y="34"
-        width="216"
-        height="44"
-        rx="14"
-        fill="url(#app-bar-glass)"
+        x="30"
+        y="32"
+        width="196"
+        height="38"
+        rx="13"
+        fill="url(#app-fd-bar)"
         stroke="#FFFFFF"
-        strokeOpacity="0.24"
+        strokeOpacity="0.22"
         strokeWidth="3"
       />
-      <rect x="34" y="48" width="44" height="16" rx="5" fill="url(#app-cobalt)" />
-      <rect x="88" y="48" width="38" height="16" rx="5" fill="#94A3B8" fillOpacity="0.38" />
-      <rect x="136" y="48" width="38" height="16" rx="5" fill="#94A3B8" fillOpacity="0.26" />
-      <circle cx="206" cy="56" r="7" fill="#60A5FA" fillOpacity="0.85" />
+      <rect x="44" y="43" width="52" height="16" rx="6" fill="url(#app-fd-tile)" />
+      <rect x="106" y="43" width="38" height="16" rx="6" fill="#94A3B8" fillOpacity="0.34" />
+      <rect x="154" y="43" width="32" height="16" rx="6" fill="#94A3B8" fillOpacity="0.22" />
+      <circle cx="204" cy="51" r="7" fill="#60A5FA" />
 
       <path
-        d="M20 112 C20 99.85 29.85 90 42 90 H96 C103 90 109 93.4 113 98.8 L119 107 H214 C226.15 107 236 116.85 236 129 V194 C236 208.36 224.36 220 210 220 H46 C31.64 220 20 208.36 20 194 V112 Z"
-        fill="url(#app-folder-glass)"
-        stroke="#FFFFFF"
-        strokeOpacity="0.26"
-        strokeWidth="3"
+        d="M30 106 C30 92.75 40.75 82 54 82 H102 C110 82 117.2 85.8 122 92.2 L129.5 102 H202 C215.25 102 226 112.75 226 126 V188 C226 205.67 211.67 220 194 220 H62 C44.33 220 30 205.67 30 188 V106 Z"
+        fill="url(#app-fd-back)"
       />
 
-      <rect x="44" y="134" width="124" height="12" rx="6" fill="#F1F5F9" fillOpacity="0.72" />
-      <rect x="44" y="160" width="168" height="10" rx="5" fill="#94A3B8" fillOpacity="0.34" />
-      <rect x="44" y="182" width="108" height="10" rx="5" fill="#94A3B8" fillOpacity="0.24" />
-      <rect x="184" y="134" width="28" height="12" rx="6" fill="#3B82F6" fillOpacity="0.85" />
+      <rect
+        x="30"
+        y="112"
+        width="196"
+        height="108"
+        rx="26"
+        fill="url(#app-fd-front)"
+        stroke="url(#app-fd-rim)"
+        strokeWidth="3.5"
+      />
+
+      <rect x="54" y="138" width="96" height="14" rx="7" fill="#F8FAFC" fillOpacity="0.9" />
+      <rect x="164" y="138" width="38" height="14" rx="7" fill="#60A5FA" />
+      <rect x="54" y="164" width="148" height="11" rx="5.5" fill="#94A3B8" fillOpacity="0.42" />
+      <rect x="54" y="186" width="112" height="11" rx="5.5" fill="#94A3B8" fillOpacity="0.26" />
     </svg>
   );
 }

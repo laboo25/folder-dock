@@ -1,12 +1,13 @@
 use crate::components::{
-    action_button, explorer_row, search_input, symbol_button, toggle_symbol_button, SymbolIcon,
+    action_button, draw_symbol, explorer_row, search_input, symbol_button, toggle_symbol_button,
+    SymbolIcon,
 };
 use crate::explorer::fs_scanner::{
     format_bytes, open_terminal_at, scan_directory, FsEntry, SortField,
 };
 use crate::registry::{BarEdge, FolderRegistry, WorkingFolder};
 use crate::theme::ThemeTokens;
-use egui::{Color32, RichText, ScrollArea};
+use egui::{Color32, Pos2, RichText, ScrollArea};
 use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -187,8 +188,12 @@ impl RelativeExplorer {
         };
 
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-            self.close();
-            return;
+            if self.creating_folder {
+                self.creating_folder = false;
+            } else {
+                self.close();
+                return;
+            }
         }
         if ctx.input(|i| i.key_pressed(egui::Key::F5)) {
             self.refresh();
@@ -218,10 +223,10 @@ impl RelativeExplorer {
                 ThemeTokens::explorer_frame().show(ui, |ui| {
                     ui.set_min_size(egui::vec2(panel_w - 28.0, panel_h - 28.0));
 
-                    // Header row: navigation + breadcrumb + quick folder actions
+                    // Row 1: navigation + breadcrumb + modern utility icons
                     ui.horizontal_centered(|ui| {
                         ui.set_height(32.0);
-                        if symbol_button(ui, SymbolIcon::Back, !self.history_back.is_empty(), 30.0)
+                        if symbol_button(ui, SymbolIcon::Back, !self.history_back.is_empty(), 29.0)
                             .on_hover_text("Back")
                             .clicked()
                         {
@@ -231,7 +236,7 @@ impl RelativeExplorer {
                             ui,
                             SymbolIcon::Forward,
                             !self.history_forward.is_empty(),
-                            30.0,
+                            29.0,
                         )
                         .on_hover_text("Forward")
                         .clicked()
@@ -242,7 +247,7 @@ impl RelativeExplorer {
                             ui,
                             SymbolIcon::Up,
                             current_path.parent().is_some(),
-                            30.0,
+                            29.0,
                         )
                         .on_hover_text("Parent folder")
                         .clicked()
@@ -250,7 +255,7 @@ impl RelativeExplorer {
                             self.go_up();
                         }
 
-                        ui.add_space(6.0);
+                        ui.add_space(4.0);
                         ui.label(
                             RichText::new(Self::format_breadcrumb(&current_path))
                                 .color(ThemeTokens::TEXT_PRIMARY)
@@ -260,26 +265,33 @@ impl RelativeExplorer {
                         .on_hover_text(current_path.to_string_lossy().to_string());
 
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if symbol_button(ui, SymbolIcon::Close, true, 30.0)
+                            if symbol_button(ui, SymbolIcon::Close, true, 29.0)
                                 .on_hover_text("Close explorer (Esc)")
                                 .clicked()
                             {
                                 self.close();
                             }
-                            if symbol_button(ui, SymbolIcon::External, true, 30.0)
+                            if symbol_button(ui, SymbolIcon::External, true, 29.0)
                                 .on_hover_text("Open in OS Explorer")
                                 .clicked()
                             {
                                 let _ = open::that(&current_path);
                             }
-                            if symbol_button(ui, SymbolIcon::Terminal, true, 30.0)
+                            if symbol_button(ui, SymbolIcon::Refresh, true, 29.0)
+                                .on_hover_text("Refresh (F5)")
+                                .clicked()
+                            {
+                                self.refresh();
+                                self.set_flash("Refreshed");
+                            }
+                            if symbol_button(ui, SymbolIcon::Terminal, true, 29.0)
                                 .on_hover_text("Open Terminal Here")
                                 .clicked()
                             {
                                 open_terminal_at(&current_path);
                                 self.set_flash("Terminal opened");
                             }
-                            if symbol_button(ui, SymbolIcon::Copy, true, 30.0)
+                            if symbol_button(ui, SymbolIcon::Copy, true, 29.0)
                                 .on_hover_text("Copy current folder path")
                                 .clicked()
                             {
@@ -287,7 +299,7 @@ impl RelativeExplorer {
                                 ctx.output_mut(|o| o.copied_text = p);
                                 self.set_flash("Path copied");
                             }
-                            if toggle_symbol_button(ui, SymbolIcon::Pin, already_pinned, 30.0)
+                            if toggle_symbol_button(ui, SymbolIcon::Pin, already_pinned, 29.0)
                                 .on_hover_text(if already_pinned {
                                     "Already pinned on dock"
                                 } else {
@@ -299,9 +311,14 @@ impl RelativeExplorer {
                                 registry.add_folder(current_path.clone(), None, "cobalt");
                                 self.set_flash("Pinned to dock");
                             }
-                            if symbol_button(ui, SymbolIcon::FolderPlus, true, 30.0)
-                                .on_hover_text("New folder")
-                                .clicked()
+                            if toggle_symbol_button(
+                                ui,
+                                SymbolIcon::FolderPlus,
+                                self.creating_folder,
+                                29.0,
+                            )
+                            .on_hover_text("New folder")
+                            .clicked()
                             {
                                 self.creating_folder = !self.creating_folder;
                             }
@@ -318,7 +335,7 @@ impl RelativeExplorer {
                             ui.add(
                                 egui::TextEdit::singleline(&mut self.new_folder_name)
                                     .hint_text("New folder name")
-                                    .desired_width(240.0),
+                                    .desired_width(250.0),
                             );
                             if action_button(ui, "Create", true).clicked()
                                 && !self.new_folder_name.trim().is_empty()
@@ -341,7 +358,7 @@ impl RelativeExplorer {
                         ui.add_space(4.0);
                     }
 
-                    // Filter & sort toolbar
+                    // Row 2: search input + hidden Eye/EyeOff toggle + status/count + sort
                     ui.horizontal_centered(|ui| {
                         ui.set_height(30.0);
                         let prev_query = self.search_query.clone();
@@ -353,7 +370,7 @@ impl RelativeExplorer {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             let prev_sort = self.sort_field.clone();
                             egui::ComboBox::from_id_salt("sort_explorer")
-                                .width(84.0)
+                                .width(86.0)
                                 .selected_text(match self.sort_field {
                                     SortField::Name => "Name",
                                     SortField::Size => "Size",
@@ -372,24 +389,45 @@ impl RelativeExplorer {
                                 self.refresh();
                             }
 
-                            if toggle_symbol_button(ui, SymbolIcon::Eye, self.show_hidden, 28.0)
-                                .on_hover_text("Toggle hidden dotfiles")
+                            let eye_icon = if self.show_hidden {
+                                SymbolIcon::Eye
+                            } else {
+                                SymbolIcon::EyeOff
+                            };
+                            if toggle_symbol_button(ui, eye_icon, self.show_hidden, 28.0)
+                                .on_hover_text(if self.show_hidden {
+                                    "Hide dotfiles"
+                                } else {
+                                    "Show hidden dotfiles"
+                                })
                                 .clicked()
                             {
                                 self.show_hidden = !self.show_hidden;
                                 self.refresh();
                             }
 
-                            let count_or_flash = if let Some((msg, _)) = &self.status_flash {
-                                RichText::new(msg)
-                                    .color(ThemeTokens::ACCENT_COBALT)
-                                    .size(11.5)
+                            if let Some((msg, _)) = &self.status_flash {
+                                ui.label(
+                                    RichText::new(msg)
+                                        .color(ThemeTokens::ACCENT_COBALT_LIGHT)
+                                        .size(11.5),
+                                );
+                                let (icon_r, _) =
+                                    ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::hover());
+                                draw_symbol(
+                                    ui.painter(),
+                                    SymbolIcon::Check,
+                                    Pos2::new(icon_r.center().x, icon_r.center().y),
+                                    ThemeTokens::ACCENT_EMERALD,
+                                    1.6_f32,
+                                );
                             } else {
-                                RichText::new(format!("{} items", self.entries.len()))
-                                    .color(ThemeTokens::TEXT_MUTED)
-                                    .size(11.5)
-                            };
-                            ui.label(count_or_flash);
+                                ui.label(
+                                    RichText::new(format!("{} items", self.entries.len()))
+                                        .color(ThemeTokens::TEXT_MUTED)
+                                        .size(11.5),
+                                );
+                            }
                         });
                     });
 
@@ -402,47 +440,60 @@ impl RelativeExplorer {
                         return;
                     }
 
-                    // Clean tabular column headers
+                    // Header row precisely aligned with `explorer_row` column coordinates
                     if !self.entries.is_empty() {
-                        ui.horizontal_centered(|ui| {
-                            ui.set_height(24.0);
-                            ui.add_space(32.0);
-                            ui.label(
-                                RichText::new("Name")
-                                    .color(ThemeTokens::TEXT_MUTED)
-                                    .size(11.0),
+                        let header_w = ui.available_width().max(260.0);
+                        let (hrect, _) =
+                            ui.allocate_exact_size(egui::vec2(header_w, 24.0), egui::Sense::hover());
+                        if ui.is_rect_visible(hrect) {
+                            let p = ui.painter();
+                            let cy = hrect.center().y;
+                            let hfont = egui::FontId::proportional(11.0);
+                            let name_g =
+                                p.layout_no_wrap("Name".to_string(), hfont.clone(), ThemeTokens::TEXT_MUTED);
+                            p.galley(
+                                Pos2::new(hrect.left() + 33.0, cy - name_g.size().y * 0.5),
+                                name_g,
+                                ThemeTokens::TEXT_MUTED,
                             );
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                ui.add_space(10.0);
-                                ui.label(
-                                    RichText::new("Modified")
-                                        .color(ThemeTokens::TEXT_MUTED)
-                                        .size(11.0),
-                                );
-                                ui.add_space(44.0);
-                                ui.label(
-                                    RichText::new("Size")
-                                        .color(ThemeTokens::TEXT_MUTED)
-                                        .size(11.0),
-                                );
-                            });
-                        });
+
+                            let date_right = hrect.right() - 10.0;
+                            let mod_g = p.layout_no_wrap(
+                                "Modified".to_string(),
+                                hfont.clone(),
+                                ThemeTokens::TEXT_MUTED,
+                            );
+                            p.galley(
+                                Pos2::new(date_right - mod_g.size().x, cy - mod_g.size().y * 0.5),
+                                mod_g,
+                                ThemeTokens::TEXT_MUTED,
+                            );
+
+                            let size_right = date_right - 106.0;
+                            let size_g =
+                                p.layout_no_wrap("Size".to_string(), hfont, ThemeTokens::TEXT_MUTED);
+                            p.galley(
+                                Pos2::new(size_right - size_g.size().x, cy - size_g.size().y * 0.5),
+                                size_g,
+                                ThemeTokens::TEXT_MUTED,
+                            );
+                        }
                     }
 
                     let entries_snapshot = self.entries.clone();
                     let mut pending_nav: Option<PathBuf> = None;
                     let mut pending_preview: Option<FsEntry> = None;
                     let list_height = if self.preview_text.is_some() {
-                        panel_h - 246.0
+                        panel_h - 252.0
                     } else {
-                        panel_h - 156.0
+                        panel_h - 158.0
                     };
 
                     ScrollArea::vertical()
                         .max_height(list_height.max(110.0))
                         .show(ui, |ui| {
                             if entries_snapshot.is_empty() {
-                                ui.add_space(28.0);
+                                ui.add_space(36.0);
                                 ui.vertical_centered(|ui| {
                                     ui.label(
                                         RichText::new("No items found in this folder.")
@@ -500,7 +551,7 @@ impl RelativeExplorer {
 
                         ui.add_space(6.0);
                         egui::Frame::none()
-                            .fill(Color32::from_rgb(12, 16, 24))
+                            .fill(ThemeTokens::SURFACE_INPUT)
                             .stroke(egui::Stroke::new(1.0_f32, ThemeTokens::BORDER_SUBTLE))
                             .rounding(egui::Rounding::same(8.0))
                             .inner_margin(egui::Margin::symmetric(10.0, 6.0))
@@ -526,7 +577,7 @@ impl RelativeExplorer {
                                     );
                                 });
                                 ui.separator();
-                                ScrollArea::vertical().max_height(64.0).show(ui, |ui| {
+                                ScrollArea::vertical().max_height(66.0).show(ui, |ui| {
                                     ui.label(
                                         RichText::new(preview)
                                             .monospace()

@@ -4,35 +4,40 @@ use egui::{Color32, FontData, FontDefinitions, FontFamily, Frame, Margin, Roundi
 pub struct ThemeTokens;
 
 impl ThemeTokens {
-    pub const SURFACE_DOCK: Color32 = Color32::from_rgba_premultiplied(15, 19, 27, 245);
-    pub const SURFACE_PRIMARY: Color32 = Color32::from_rgba_premultiplied(16, 20, 29, 250);
-    pub const SURFACE_TILE: Color32 = Color32::from_rgba_premultiplied(28, 34, 46, 200);
-    pub const SURFACE_ELEVATED: Color32 = Color32::from_rgb(30, 37, 50);
-    pub const SURFACE_HOVER: Color32 = Color32::from_rgb(41, 50, 66);
-    pub const BORDER_HAIRLINE: Color32 = Color32::from_rgba_premultiplied(44, 52, 66, 140);
-    pub const BORDER_SUBTLE: Color32 = Color32::from_rgba_premultiplied(255, 255, 255, 18);
+    pub const SURFACE_DOCK: Color32 = Color32::from_rgba_premultiplied(14, 18, 26, 244);
+    pub const SURFACE_PRIMARY: Color32 = Color32::from_rgba_premultiplied(16, 21, 30, 250);
+    pub const SURFACE_INPUT: Color32 = Color32::from_rgb(12, 16, 24);
+    pub const SURFACE_TILE: Color32 = Color32::from_rgba_premultiplied(28, 35, 48, 210);
+    pub const SURFACE_ELEVATED: Color32 = Color32::from_rgb(29, 36, 49);
+    pub const SURFACE_HOVER: Color32 = Color32::from_rgb(39, 49, 66);
+    pub const SURFACE_ACTIVE_SOFT: Color32 = Color32::from_rgba_premultiplied(59, 130, 246, 36);
+
+    pub const BORDER_HAIRLINE: Color32 = Color32::from_rgba_premultiplied(255, 255, 255, 26);
+    pub const BORDER_SUBTLE: Color32 = Color32::from_rgba_premultiplied(255, 255, 255, 16);
+    pub const BORDER_STRONG: Color32 = Color32::from_rgba_premultiplied(255, 255, 255, 42);
 
     pub const TEXT_PRIMARY: Color32 = Color32::from_rgb(241, 245, 249);
-    pub const TEXT_SECONDARY: Color32 = Color32::from_rgb(160, 174, 192);
-    pub const TEXT_MUTED: Color32 = Color32::from_rgb(107, 118, 136);
+    pub const TEXT_SECONDARY: Color32 = Color32::from_rgb(174, 186, 204);
+    pub const TEXT_MUTED: Color32 = Color32::from_rgb(112, 125, 145);
 
     pub const ACCENT_COBALT: Color32 = Color32::from_rgb(59, 130, 246);
+    pub const ACCENT_COBALT_LIGHT: Color32 = Color32::from_rgb(96, 165, 250);
     pub const ACCENT_COBALT_HOVER: Color32 = Color32::from_rgb(37, 99, 235);
     pub const ACCENT_AMBER: Color32 = Color32::from_rgb(245, 158, 11);
-    pub const ACCENT_EMERALD: Color32 = Color32::from_rgb(22, 163, 74);
-    pub const ACCENT_CRIMSON: Color32 = Color32::from_rgb(220, 38, 38);
+    pub const ACCENT_EMERALD: Color32 = Color32::from_rgb(34, 197, 94);
+    pub const ACCENT_CRIMSON: Color32 = Color32::from_rgb(239, 68, 68);
 
     pub const RADIUS_DOCK: f32 = 14.0;
-    pub const RADIUS_BUTTON: f32 = 9.0;
+    pub const RADIUS_BUTTON: f32 = 8.0;
 
-    pub const DOCK_MIN_WIDTH: f32 = 380.0;
-    pub const DOCK_MAX_WIDTH: f32 = 960.0;
+    pub const DOCK_MIN_WIDTH: f32 = 410.0;
+    pub const DOCK_MAX_WIDTH: f32 = 980.0;
     pub const DOCK_HEIGHT: f32 = 54.0;
-    pub const DOCK_LEFT_WIDTH: f32 = 216.0;
-    pub const DOCK_LEFT_HEIGHT: f32 = 440.0;
-    pub const EXPLORER_MIN_WIDTH: f32 = 580.0;
-    pub const EXPLORER_HEIGHT: f32 = 420.0;
-    pub const EXPLORER_LEFT_WIDTH: f32 = 580.0;
+    pub const DOCK_LEFT_WIDTH: f32 = 224.0;
+    pub const DOCK_LEFT_HEIGHT: f32 = 448.0;
+    pub const EXPLORER_MIN_WIDTH: f32 = 600.0;
+    pub const EXPLORER_HEIGHT: f32 = 428.0;
+    pub const EXPLORER_LEFT_WIDTH: f32 = 600.0;
     pub const DOCK_GAP: f32 = 8.0;
 
     pub fn apply_global_style(ctx: &egui::Context) {
@@ -41,11 +46,11 @@ impl ThemeTokens {
         let mut visuals = Visuals::dark();
         visuals.panel_fill = Color32::TRANSPARENT;
         visuals.window_fill = Self::SURFACE_PRIMARY;
-        visuals.extreme_bg_color = Color32::from_rgb(12, 16, 24);
+        visuals.extreme_bg_color = Self::SURFACE_INPUT;
         visuals.faint_bg_color = Color32::from_rgb(20, 26, 38);
         visuals.window_stroke = Stroke::new(1.0_f32, Self::BORDER_HAIRLINE);
         visuals.window_rounding = Rounding::same(Self::RADIUS_DOCK);
-        visuals.selection.bg_fill = Color32::from_rgba_premultiplied(59, 130, 246, 65);
+        visuals.selection.bg_fill = Color32::from_rgba_premultiplied(59, 130, 246, 72);
         visuals.selection.stroke = Stroke::new(1.0_f32, Self::ACCENT_COBALT);
 
         visuals.widgets.noninteractive.bg_fill = Self::SURFACE_PRIMARY;
@@ -58,8 +63,7 @@ impl ThemeTokens {
         visuals.widgets.inactive.rounding = Rounding::same(Self::RADIUS_BUTTON);
 
         visuals.widgets.hovered.bg_fill = Self::SURFACE_HOVER;
-        visuals.widgets.hovered.bg_stroke =
-            Stroke::new(1.0_f32, Color32::from_rgba_premultiplied(255, 255, 255, 34));
+        visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, Self::BORDER_STRONG);
         visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, Self::TEXT_PRIMARY);
         visuals.widgets.hovered.rounding = Rounding::same(Self::RADIUS_BUTTON);
 
@@ -79,7 +83,7 @@ impl ThemeTokens {
     fn configure_fonts(ctx: &egui::Context) {
         let mut fonts = FontDefinitions::default();
 
-        // Prefer modern Windows system UI & monospace fonts when present
+        // Prefer modern Windows 11 / system UI & monospace fonts when present
         let ui_font_candidates = [
             "C:\\Windows\\Fonts\\segoeui.ttf",
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",

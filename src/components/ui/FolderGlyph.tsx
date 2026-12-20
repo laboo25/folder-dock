@@ -9,7 +9,8 @@ interface FolderGlyphProps {
 
 export function FolderGlyph({ iconKey, accent, size = 'md' }: FolderGlyphProps) {
   const color = getAccentHex(accent);
-  const iconSize = size === 'sm' ? 'w-4 h-4' : 'w-[18px] h-[18px]';
+  const boxSize = size === 'sm' ? 'w-5 h-5 rounded-md' : 'w-6 h-6 rounded-md';
+  const iconSize = size === 'sm' ? 'w-3.5 h-3.5' : 'w-4 h-4';
 
   const Icon =
     iconKey === 'code'
@@ -24,11 +25,14 @@ export function FolderGlyph({ iconKey, accent, size = 'md' }: FolderGlyphProps) 
 
   return (
     <span
-      className="inline-flex items-center justify-center shrink-0"
-      style={{ color }}
+      className={`${boxSize} inline-flex items-center justify-center shrink-0`}
+      style={{
+        color,
+        backgroundColor: `${color}1f`,
+      }}
       aria-hidden="true"
     >
-      <Icon className={iconSize} strokeWidth={2} />
+      <Icon className={iconSize} strokeWidth={1.9} />
     </span>
   );
 }

@@ -1,4 +1,4 @@
-# FolderDock — Alpha Version Roadmap (`v0.1.10`)
+# FolderDock — Alpha Version Roadmap (`v0.1.12`)
 
 Versioning follows `major-update.new-feature.fix-bug`.
 
@@ -18,9 +18,9 @@ Versioning follows `major-update.new-feature.fix-bug`.
   - Interactive React browser simulation (`src/`) strictly separated as a preview layer mirroring the Rust architecture.
 
 - [x] **Phase 4: Automated Versioned Release Pipeline**
-  - GitHub Actions workflow (`.github/workflows/release.yml`) using a single Windows job reading the exact version from `folderdock/Cargo.toml` and auto-publishing `FolderDock-v0.1.10-windows-x86_64` Portable `.exe`, Portable `.zip`, and Setup `.exe` on build success.
+  - GitHub Actions workflow (`.github/workflows/release.yml`) using a single Windows job reading the exact version from `folderdock/Cargo.toml` and auto-publishing `FolderDock-v0.1.12-windows-x86_64` Portable `.exe`, Portable `.zip`, and Setup `.exe` on build success.
 
 ---
 
 ### Transition Notice
-All Alpha phases (1–4) are now implemented in `v0.1.10`. You are ready to proceed to **`beta-version.md`** (`v0.2.0`) when you want to begin Beta enhancements.
+All Alpha phases (1–4) are now implemented in `v0.1.12`. You are ready to proceed to **`beta-version.md`** (`v0.2.0`) when you want to begin Beta enhancements.

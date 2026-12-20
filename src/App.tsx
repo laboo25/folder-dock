@@ -3,6 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import {
+  ArrowLeftRight,
+  ChevronUp,
+  Eye,
+  EyeOff,
+  FolderPlus,
+  Power,
+} from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FolderBar, type AnchorBox } from '@/src/components/dock/FolderBar';
 import { RelativeExplorerPopup } from '@/src/components/explorer/RelativeExplorerPopup';
@@ -356,12 +364,15 @@ export default function App() {
           <div className="absolute bottom-3 right-3 z-40 flex flex-col items-end gap-2">
             {trayMenuOpen && !appExited && (
               <div
-                className="w-56 explorer-surface rounded-xl p-1.5 text-xs text-[#e2e8f0]"
+                className="w-60 explorer-surface rounded-xl p-1.5 text-xs text-[#e2e8f0]"
                 role="menu"
                 aria-label="FolderDock tray menu"
               >
-                <div className="px-2.5 py-1.5 text-[11px] text-[#64748b] border-b border-white/[0.07] mb-1">
-                  {APP_META.name} · v{APP_META.version}
+                <div className="px-2.5 py-1.5 flex items-center gap-2 text-[11px] text-[#6c7d96] border-b border-white/[0.07] mb-1">
+                  <AppIcon size={14} />
+                  <span>
+                    {APP_META.name} · v{APP_META.version}
+                  </span>
                 </div>
                 <button
                   type="button"
@@ -371,9 +382,14 @@ export default function App() {
                     setActiveFolder(null);
                     setTrayMenuOpen(false);
                   }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white/[0.07] cursor-pointer"
+                  className="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-lg hover:bg-white/[0.07] cursor-pointer transition-colors"
                 >
-                  {dockVisible ? 'Hide Dock to Tray' : 'Show Dock'}
+                  {dockVisible ? (
+                    <EyeOff className="w-3.5 h-3.5 text-[#9fb0c6] shrink-0" strokeWidth={1.8} />
+                  ) : (
+                    <Eye className="w-3.5 h-3.5 text-[#60a5fa] shrink-0" strokeWidth={1.8} />
+                  )}
+                  <span>{dockVisible ? 'Hide Dock to Tray' : 'Show Dock'}</span>
                 </button>
                 <button
                   type="button"
@@ -383,9 +399,10 @@ export default function App() {
                     setDockVisible(true);
                     setAddModalOpen(true);
                   }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white/[0.07] cursor-pointer"
+                  className="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-lg hover:bg-white/[0.07] cursor-pointer transition-colors"
                 >
-                  Add Working Folder...
+                  <FolderPlus className="w-3.5 h-3.5 text-[#9fb0c6] shrink-0" strokeWidth={1.8} />
+                  <span>Add Working Folder...</span>
                 </button>
                 <button
                   type="button"
@@ -394,9 +411,10 @@ export default function App() {
                     handleCycleEdgeFromTray();
                     setTrayMenuOpen(false);
                   }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white/[0.07] cursor-pointer"
+                  className="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-lg hover:bg-white/[0.07] cursor-pointer transition-colors"
                 >
-                  Switch Dock Edge ({barConfig.edge})
+                  <ArrowLeftRight className="w-3.5 h-3.5 text-[#9fb0c6] shrink-0" strokeWidth={1.8} />
+                  <span>Switch Dock Edge ({barConfig.edge})</span>
                 </button>
                 <div className="my-1 border-t border-white/[0.07]" />
                 <button
@@ -408,9 +426,10 @@ export default function App() {
                     setDockVisible(false);
                     setAppExited(true);
                   }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-lg text-[#fca5a5] hover:bg-[#dc2626]/15 cursor-pointer"
+                  className="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-lg text-[#fca5a5] hover:bg-[#dc2626]/15 cursor-pointer transition-colors"
                 >
-                  Quit FolderDock
+                  <Power className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
+                  <span>Quit FolderDock</span>
                 </button>
               </div>
             )}
@@ -422,7 +441,7 @@ export default function App() {
                   setAppExited(false);
                   setDockVisible(true);
                 }}
-                className="h-8 inline-flex items-center gap-2 px-3 rounded-lg bg-[#111620]/90 backdrop-blur-md border border-[#3b82f6]/50 text-[#f8fafc] hover:bg-[#1d2430] cursor-pointer"
+                className="h-8 inline-flex items-center gap-2 px-3 rounded-lg bg-[#111620]/90 backdrop-blur-md border border-[#3b82f6]/50 text-[#f8fafc] hover:bg-[#1d2431] cursor-pointer transition-colors"
               >
                 <AppIcon size={16} />
                 <span className="text-xs font-medium leading-none whitespace-nowrap">
@@ -430,7 +449,11 @@ export default function App() {
                 </span>
               </button>
             ) : (
-              <div className="flex items-center gap-1">
+              <div
+                className={`h-8 flex items-center rounded-lg bg-[#111620]/90 backdrop-blur-md border overflow-hidden transition-colors ${
+                  dockVisible ? 'border-white/15' : 'border-[#3b82f6]/60'
+                }`}
+              >
                 <button
                   type="button"
                   onClick={() => {
@@ -439,25 +462,31 @@ export default function App() {
                   }}
                   title={`${APP_META.name} v${APP_META.version} — Click tray icon to ${dockVisible ? 'hide' : 'show'} dock`}
                   aria-label="System tray toggle"
-                  className={`h-8 inline-flex items-center gap-2 px-3 rounded-lg bg-[#111620]/90 backdrop-blur-md border transition-colors cursor-pointer ${
-                    dockVisible
-                      ? 'border-white/15 text-[#cbd5e1]'
-                      : 'border-[#3b82f6]/60 text-[#f1f5f9]'
-                  } hover:bg-[#1d2430]`}
+                  className={`h-full inline-flex items-center gap-2 px-3 hover:bg-[#1d2431] transition-colors cursor-pointer ${
+                    dockVisible ? 'text-[#cbd5e1]' : 'text-[#f1f5f9]'
+                  }`}
                 >
                   <AppIcon size={16} />
                   <span className="text-xs font-medium leading-none whitespace-nowrap">
                     {dockVisible ? 'Tray' : 'Show Dock'}
                   </span>
                 </button>
+                <span className="w-px h-4 bg-white/[0.12] shrink-0" aria-hidden="true" />
                 <button
                   type="button"
                   onClick={() => setTrayMenuOpen((o) => !o)}
                   title="Open Tray Menu (Quit / Edge / Add)"
                   aria-label="Open tray menu"
-                  className="h-8 px-2.5 rounded-lg bg-[#111620]/90 backdrop-blur-md border border-white/15 text-xs text-[#cbd5e1] hover:text-[#f8fafc] hover:bg-[#1d2430] cursor-pointer"
+                  className={`h-full w-8 inline-flex items-center justify-center hover:bg-[#1d2431] cursor-pointer transition-colors ${
+                    trayMenuOpen ? 'text-[#f8fafc] bg-white/[0.06]' : 'text-[#9fb0c6] hover:text-[#f8fafc]'
+                  }`}
                 >
-                  Menu
+                  <ChevronUp
+                    className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                      trayMenuOpen ? 'rotate-180' : ''
+                    }`}
+                    strokeWidth={2}
+                  />
                 </button>
               </div>
             )}

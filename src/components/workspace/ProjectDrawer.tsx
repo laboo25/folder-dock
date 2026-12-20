@@ -1,4 +1,4 @@
-import { CheckCircle2, X } from 'lucide-react';
+import { CheckCircle2, FileCode2, Package, Terminal, X } from 'lucide-react';
 import {
   ALPHA_PHASES,
   APP_META,
@@ -35,7 +35,7 @@ export function ProjectDrawer({ section, onClose }: ProjectDrawerProps) {
             <h2 className="font-display text-base font-semibold text-[#f8fafc]">
               {title}
             </h2>
-            <p className="text-xs text-[#94a3b8] mt-0.5">
+            <p className="text-xs text-[#9fb0c6] mt-0.5">
               {APP_META.name} · v{APP_META.version} · {APP_META.stage}
             </p>
           </div>
@@ -43,9 +43,9 @@ export function ProjectDrawer({ section, onClose }: ProjectDrawerProps) {
             type="button"
             onClick={onClose}
             aria-label="Close panel"
-            className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.07] cursor-pointer shrink-0"
+            className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-[#9fb0c6] hover:text-[#f8fafc] hover:bg-white/[0.07] cursor-pointer shrink-0 transition-colors"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" strokeWidth={1.9} />
           </button>
         </div>
 
@@ -56,31 +56,37 @@ export function ProjectDrawer({ section, onClose }: ProjectDrawerProps) {
                 <h3 className="text-sm font-medium text-[#f1f5f9]">
                   Separated Native Codebase in {APP_META.rustCratePath}
                 </h3>
-                <p className="text-xs text-[#94a3b8] leading-relaxed">
+                <p className="text-xs text-[#9fb0c6] leading-relaxed">
                   The React UI is strictly a browser simulation. All production desktop
                   binaries are compiled from pure, free, open-source Rust modules inside{' '}
                   <span className="font-mono-tabular text-[#cbd5e1]">folderdock/</span>.
                 </p>
               </div>
 
-              <div className="divide-y divide-white/[0.07] border border-white/10 rounded-xl overflow-hidden bg-[#111620]">
+              <div className="divide-y divide-white/[0.07] border border-white/10 rounded-xl overflow-hidden bg-[#0e131b]">
                 {RUST_MODULE_REGISTRY.map((mod) => (
-                  <div key={mod.path} className="p-3.5 space-y-1">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="font-mono-tabular text-xs font-medium text-[#f1f5f9]">
-                        {mod.path}
-                      </span>
-                      <span className="text-[11px] text-[#64748b] shrink-0">
-                        {mod.role}
-                      </span>
+                  <div key={mod.path} className="p-3.5 flex items-start gap-3">
+                    <FileCode2 className="w-4 h-4 text-[#7dd3fc] mt-0.5 shrink-0" strokeWidth={1.75} />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="font-mono-tabular text-xs font-medium text-[#f1f5f9] truncate">
+                          {mod.path}
+                        </span>
+                        <span className="text-[11px] text-[#6c7d96] shrink-0">
+                          {mod.role}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#9fb0c6]">{mod.description}</p>
                     </div>
-                    <p className="text-xs text-[#94a3b8]">{mod.description}</p>
                   </div>
                 ))}
               </div>
 
-              <div className="p-4 rounded-xl bg-[#111620] border border-white/10 space-y-2">
-                <p className="text-xs font-medium text-[#f1f5f9]">Run Native Rust App</p>
+              <div className="p-4 rounded-xl bg-[#0e131b] border border-white/10 space-y-2">
+                <div className="flex items-center gap-2 text-xs font-medium text-[#f1f5f9]">
+                  <Terminal className="w-3.5 h-3.5 text-[#60a5fa]" strokeWidth={1.8} />
+                  <span>Run Native Rust App</span>
+                </div>
                 <pre className="font-mono-tabular text-xs text-[#cbd5e1] overflow-x-auto">
                   {`cd folderdock\ncargo run --release`}
                 </pre>
@@ -90,9 +96,9 @@ export function ProjectDrawer({ section, onClose }: ProjectDrawerProps) {
 
           {section === 'alpha-roadmap' && (
             <>
-              <div className="p-4 rounded-xl bg-[#16a34a]/10 border border-[#16a34a]/30 space-y-1.5">
+              <div className="p-4 rounded-xl bg-[#22c55e]/10 border border-[#22c55e]/30 space-y-1.5">
                 <div className="flex items-center gap-2 text-xs font-semibold text-[#86efac]">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.9} />
                   <span>All Alpha Phases Complete — Ready for Beta</span>
                 </div>
                 <p className="text-xs text-[#cbd5e1] leading-relaxed">
@@ -100,17 +106,17 @@ export function ProjectDrawer({ section, onClose }: ProjectDrawerProps) {
                   <span className="font-mono-tabular">alpha-version.md</span> is
                   implemented for v{APP_META.version}. You can now proceed to{' '}
                   <span className="font-mono-tabular">beta-version.md</span> (v0.2.0)
-                  for global hotkeys, multi-workspace profiles, and system tray support.
+                  for global hotkeys, multi-workspace profiles, and system tray enhancements.
                 </p>
               </div>
 
-              <div className="divide-y divide-white/[0.07] border border-white/10 rounded-xl bg-[#111620]">
+              <div className="divide-y divide-white/[0.07] border border-white/10 rounded-xl bg-[#0e131b]">
                 {ALPHA_PHASES.map((phase) => (
                   <div key={phase.id} className="p-4 flex items-start gap-3">
-                    <CheckCircle2 className="w-4 h-4 text-[#16a34a] mt-0.5 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-[#22c55e] mt-0.5 shrink-0" strokeWidth={1.8} />
                     <div className="space-y-1">
                       <p className="text-xs font-medium text-[#f1f5f9]">{phase.title}</p>
-                      <p className="text-xs text-[#94a3b8] leading-relaxed">
+                      <p className="text-xs text-[#9fb0c6] leading-relaxed">
                         {phase.summary}
                       </p>
                     </div>
@@ -126,7 +132,7 @@ export function ProjectDrawer({ section, onClose }: ProjectDrawerProps) {
                 <h3 className="text-sm font-medium text-[#f1f5f9]">
                   Automatic Versioned GitHub Releases
                 </h3>
-                <p className="text-xs text-[#94a3b8] leading-relaxed">
+                <p className="text-xs text-[#9fb0c6] leading-relaxed">
                   Defined in{' '}
                   <span className="font-mono-tabular text-[#cbd5e1]">
                     .github/workflows/release.yml
@@ -134,36 +140,39 @@ export function ProjectDrawer({ section, onClose }: ProjectDrawerProps) {
                   . On every push to <span className="font-mono-tabular">main</span>,
                   GitHub Actions extracts the version from{' '}
                   <span className="font-mono-tabular">folderdock/Cargo.toml</span>,
-                  builds native binaries, and automatically publishes a GitHub Release.
+                  builds native binaries, and automatically publishes the Latest GitHub Release.
                 </p>
               </div>
 
-              <div className="divide-y divide-white/[0.07] border border-white/10 rounded-xl bg-[#111620]">
+              <div className="divide-y divide-white/[0.07] border border-white/10 rounded-xl bg-[#0e131b]">
                 {RELEASE_ARTIFACTS.map((item) => (
                   <div
                     key={item.platform}
                     className="p-3.5 flex items-center justify-between gap-3"
                   >
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-[#f1f5f9]">
-                        {item.filename}
-                      </p>
-                      <p className="text-[11px] text-[#64748b] mt-0.5">
-                        {item.platform} · {item.toolchain}
-                      </p>
+                    <div className="flex items-start gap-3 min-w-0">
+                      <Package className="w-4 h-4 text-[#60a5fa] mt-0.5 shrink-0" strokeWidth={1.75} />
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-[#f1f5f9] truncate">
+                          {item.filename}
+                        </p>
+                        <p className="text-[11px] text-[#6c7d96] mt-0.5">
+                          {item.platform} · {item.toolchain}
+                        </p>
+                      </div>
                     </div>
-                    <span className="font-mono-tabular text-[11px] text-[#94a3b8] shrink-0">
+                    <span className="font-mono-tabular text-[11px] text-[#9fb0c6] shrink-0">
                       v{APP_META.version}
                     </span>
                   </div>
                 ))}
               </div>
 
-              <div className="p-4 rounded-xl bg-[#111620] border border-white/10 space-y-1">
+              <div className="p-4 rounded-xl bg-[#0e131b] border border-white/10 space-y-1">
                 <p className="text-xs font-medium text-[#f1f5f9]">
                   Version Bump Convention
                 </p>
-                <p className="font-mono-tabular text-xs text-[#94a3b8]">
+                <p className="font-mono-tabular text-xs text-[#9fb0c6]">
                   {APP_META.versionScheme}
                 </p>
               </div>

@@ -1,6 +1,7 @@
 import { FolderOpen } from 'lucide-react';
 import { useState } from 'react';
 import { ActionButton } from '@/src/components/ui/ActionButton';
+import { FolderGlyph } from '@/src/components/ui/FolderGlyph';
 import { ModalShell } from '@/src/components/ui/ModalShell';
 import {
   getAccentHex,
@@ -142,15 +143,15 @@ export function AddFolderModal({ open, onClose, onAddFolder }: AddFolderModalPro
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0e131b] border border-white/[0.08]">
+        <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0c1018] border border-white/[0.08]">
           <div className="min-w-0">
             <p className="text-xs font-medium text-[#f8fafc]">Mount a real folder (Chromium)</p>
-            <p className="text-[11px] text-[#64748b] mt-0.5">
+            <p className="text-[11px] text-[#6c7d96] mt-0.5">
               Reads local folder contents directly into the built-in explorer popup.
             </p>
           </div>
           <ActionButton variant="secondary" size="sm" onClick={handleBrowseLocal}>
-            <FolderOpen className="w-3.5 h-3.5" />
+            <FolderOpen className="w-3.5 h-3.5" strokeWidth={1.8} />
             Browse Disk
           </ActionButton>
         </div>
@@ -169,7 +170,7 @@ export function AddFolderModal({ open, onClose, onAddFolder }: AddFolderModalPro
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               placeholder="e.g. mobile-app"
-              className="w-full h-9 bg-[#0e131b] border border-white/10 rounded-lg px-3 text-xs text-[#f8fafc] placeholder:text-[#64748b] focus:outline-none focus:border-[#3b82f6]"
+              className="w-full h-9 bg-[#0c1018] border border-white/10 rounded-lg px-3 text-xs text-[#f8fafc] placeholder:text-[#6c7d96] focus:outline-none focus:border-[#3b82f6]"
             />
           </div>
           <div>
@@ -182,12 +183,12 @@ export function AddFolderModal({ open, onClose, onAddFolder }: AddFolderModalPro
               value={path}
               onChange={(e) => setPath(e.target.value)}
               placeholder="~/Projects/mobile-app"
-              className="w-full h-9 font-mono-tabular bg-[#0e131b] border border-white/10 rounded-lg px-3 text-xs text-[#f8fafc] placeholder:text-[#64748b] focus:outline-none focus:border-[#3b82f6]"
+              className="w-full h-9 font-mono-tabular bg-[#0c1018] border border-white/10 rounded-lg px-3 text-xs text-[#f8fafc] placeholder:text-[#6c7d96] focus:outline-none focus:border-[#3b82f6]"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="space-y-3">
           <div>
             <span className="block text-xs font-medium text-[#cbd5e1] mb-1.5">
               Accent Color
@@ -203,8 +204,8 @@ export function AddFolderModal({ open, onClose, onAddFolder }: AddFolderModalPro
                     onClick={() => setAccent(item.id)}
                     className={`h-8 px-2.5 rounded-lg text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                       selected
-                        ? 'bg-[#252e3d] text-[#f8fafc]'
-                        : 'bg-[#0e131b] text-[#94a3b8] hover:text-[#f8fafc]'
+                        ? 'bg-[#273142] text-[#f8fafc]'
+                        : 'bg-[#0c1018] text-[#9fb0c6] hover:text-[#f8fafc]'
                     }`}
                     style={{
                       border: `1px solid ${selected ? hex : 'rgba(255,255,255,0.08)'}`,
@@ -227,26 +228,30 @@ export function AddFolderModal({ open, onClose, onAddFolder }: AddFolderModalPro
               Folder Icon
             </span>
             <div className="flex items-center gap-1.5 flex-wrap">
-              {ICONS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setIconKey(item.id)}
-                  className={`h-8 px-2.5 rounded-lg text-xs cursor-pointer border transition-colors ${
-                    iconKey === item.id
-                      ? 'bg-[#252e3d] text-[#f8fafc] border-[#3b82f6]'
-                      : 'bg-[#0e131b] text-[#94a3b8] border-white/[0.08] hover:text-[#f8fafc]'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
+              {ICONS.map((item) => {
+                const selected = iconKey === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setIconKey(item.id)}
+                    className={`h-8 px-2 rounded-lg text-xs inline-flex items-center gap-1.5 cursor-pointer border transition-colors ${
+                      selected
+                        ? 'bg-[#273142] text-[#f8fafc] border-[#3b82f6]'
+                        : 'bg-[#0c1018] text-[#9fb0c6] border-white/[0.08] hover:text-[#f8fafc]'
+                    }`}
+                  >
+                    <FolderGlyph iconKey={item.id} accent={accent} size="sm" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
 
         <div>
-          <span className="block text-xs font-medium text-[#94a3b8] mb-1.5">
+          <span className="block text-xs font-medium text-[#9fb0c6] mb-1.5">
             Quick Workspace Presets
           </span>
           <div className="flex flex-wrap gap-1.5">
@@ -260,9 +265,10 @@ export function AddFolderModal({ open, onClose, onAddFolder }: AddFolderModalPro
                   setAccent(preset.accent);
                   setIconKey(preset.iconKey);
                 }}
-                className="h-7 px-2.5 rounded-md bg-[#0e131b] border border-white/[0.08] hover:border-white/20 text-xs text-[#cbd5e1] hover:text-[#f8fafc] cursor-pointer transition-colors"
+                className="h-8 px-2 rounded-lg bg-[#0c1018] border border-white/[0.08] hover:border-white/20 text-xs text-[#cbd5e1] hover:text-[#f8fafc] cursor-pointer transition-colors inline-flex items-center gap-1.5"
               >
-                {preset.label}
+                <FolderGlyph iconKey={preset.iconKey} accent={preset.accent} size="sm" />
+                <span>{preset.label}</span>
               </button>
             ))}
           </div>
